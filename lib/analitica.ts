@@ -5,6 +5,7 @@ import datos from '@/data/serie.json';
 export type Punto = [number, number]; // [epoch ms, tiendas visibles]
 
 const SERIE = datos.puntos as Punto[];
+const SERIE_TS = new Set(SERIE.map((p) => p[0]));
 const OFFSET_MS = -5 * 3600 * 1000; // Bogotá: UTC-5 todo el año (sin horario de verano)
 const PASO_MS = 10_000;
 
@@ -79,54 +80,79 @@ export type Incidente = {
  * Si nunca se recuperan, es el cierre normal de la noche, no un incidente.
  */
 export function incidentes(umbralPct = 12, dia?: string): Incidente[] {
+  const dias = dia ? [dia] : DIAS;
+  return dias.flatMap((d) => detectar(puntosDe(d), umbralPct, 300_000));
+}
+
+/** El algoritmo de detección, aplicable a cualquier serie (también a un archivo subido). */
+export function detectar(p: Punto[], umbralPct = 12, nivelMinimo = 300_000): Incidente[] {
   const u = umbralPct / 100;
   const out: Incidente[] = [];
-  const dias = dia ? [dia] : DIAS;
-  for (const d of dias) {
-    const p = puntosDe(d);
-    let i = 30;
-    while (i < p.length) {
-      // no comparar a través de un hueco de datos
-      const huecoAntes = p[i][0] - p[i - 30][0] > 6 * 60_000;
-      let ref = 0;
-      for (let k = i - 30; k < i; k++) ref = Math.max(ref, p[k][1]);
-      if (!huecoAntes && ref > 300_000 && p[i][1] < ref * (1 - u)) {
-        let j = i, min = p[i];
-        const limite = p[i][0] + 3 * 3600_000;
-        while (j < p.length && p[j][1] < ref * (1 - u / 2) && p[j][0] < limite) {
-          if (p[j][1] < min[1]) min = p[j];
-          j++;
-        }
-        const recupero = j < p.length && p[j][1] >= ref * (1 - u / 2);
-        if (recupero) {
-          const fin = p[j];
-          const caida = (ref - min[1]) / ref;
-          let conHueco = false;
-          for (let k = i + 1; k <= j; k++) if (p[k][0] - p[k - 1][0] > 120_000) conHueco = true;
-          out.push({
-            id: `${d}-${horaTexto(p[i][0])}`,
-            dia: d,
-            inicio: horaTexto(p[i][0]),
-            fin: horaTexto(fin[0]),
-            inicioTs: p[i][0],
-            finTs: fin[0],
-            duracionMin: redondear((fin[0] - p[i][0]) / 60000),
-            nivelPrevio: ref,
-            minimo: min[1],
-            horaMinimo: horaTexto(min[0]),
-            caidaPct: redondear(caida * 100),
-            tiendasPerdidas: ref - min[1],
-            severidad: caida >= 0.4 ? 'crítica' : caida >= 0.2 ? 'alta' : 'media',
-            ...(conHueco ? { nota: 'Hay un hueco de datos dentro de este incidente.' } : {}),
-          });
-          i = j + 30;
-        } else {
-          i = j + 1; // descenso sin recuperación: cierre normal, se ignora
-        }
-      } else i++;
-    }
+  let i = 30;
+  while (i < p.length) {
+    // no comparar a través de un hueco de datos
+    const huecoAntes = p[i][0] - p[i - 30][0] > 6 * 60_000;
+    let ref = 0;
+    for (let k = i - 30; k < i; k++) ref = Math.max(ref, p[k][1]);
+    if (!huecoAntes && ref > nivelMinimo && p[i][1] < ref * (1 - u)) {
+      let j = i, min = p[i];
+      const limite = p[i][0] + 3 * 3600_000;
+      while (j < p.length && p[j][1] < ref * (1 - u / 2) && p[j][0] < limite) {
+        if (p[j][1] < min[1]) min = p[j];
+        j++;
+      }
+      const recupero = j < p.length && p[j][1] >= ref * (1 - u / 2);
+      if (recupero) {
+        const fin = p[j];
+        const caida = (ref - min[1]) / ref;
+        let conHueco = false;
+        for (let k = i + 1; k <= j; k++) if (p[k][0] - p[k - 1][0] > 120_000) conHueco = true;
+        const d = diaDe(p[i][0]);
+        out.push({
+          id: `${d}-${horaTexto(p[i][0])}`,
+          dia: d,
+          inicio: horaTexto(p[i][0]),
+          fin: horaTexto(fin[0]),
+          inicioTs: p[i][0],
+          finTs: fin[0],
+          duracionMin: redondear((fin[0] - p[i][0]) / 60000),
+          nivelPrevio: ref,
+          minimo: min[1],
+          horaMinimo: horaTexto(min[0]),
+          caidaPct: redondear(caida * 100),
+          tiendasPerdidas: ref - min[1],
+          severidad: caida >= 0.4 ? 'crítica' : caida >= 0.2 ? 'alta' : 'media',
+          ...(conHueco ? { nota: 'Hay un hueco de datos dentro de este incidente.' } : {}),
+        });
+        i = j + 30;
+      } else {
+        i = j + 1; // descenso sin recuperación: cierre normal, se ignora
+      }
+    } else i++;
   }
   return out;
+}
+
+/** Análisis de un archivo subido por el usuario al chat (mismas reglas que el dashboard). */
+export function analizarArchivo(nombre: string, puntos: Punto[]) {
+  const p = [...puntos].filter((x) => Number.isFinite(x[0]) && Number.isFinite(x[1])).sort((a, b) => a[0] - b[0]);
+  if (p.length < 2) return { error: 'El archivo no tiene suficientes mediciones.' };
+  let pico = p[0], min = p[0], suma = 0;
+  for (const x of p) { suma += x[1]; if (x[1] > pico[1]) pico = x; if (x[1] < min[1]) min = x; }
+  const inc = detectar(p, 12, pico[1] * 0.05).map(({ inicioTs, finTs, ...r }) => r);
+  const conocidos = p.filter((x) => SERIE_TS.has(x[0])).length;
+  return {
+    archivo: nombre,
+    mediciones: p.length,
+    desde: `${diaDe(p[0][0])} ${horaTexto(p[0][0])}`,
+    hasta: `${diaDe(p.at(-1)![0])} ${horaTexto(p.at(-1)![0])}`,
+    pico: pico[1], horaPico: `${diaDe(pico[0])} ${horaTexto(pico[0])}`,
+    minimo: min[1], horaMinimo: `${diaDe(min[0])} ${horaTexto(min[0])}`,
+    promedio: Math.round(suma / p.length),
+    cambioPct: redondear(((p.at(-1)![1] - p[0][1]) / (p[0][1] || 1)) * 100),
+    incidentes: inc,
+    yaEstabaEnElDashboardPct: redondear((conocidos / p.length) * 100),
+  };
 }
 
 // ---------- resumen por día ----------

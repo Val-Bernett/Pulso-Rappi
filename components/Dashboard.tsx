@@ -5,6 +5,7 @@ import { etiquetaDia, miles, millones } from './formato';
 import { GraficaSerie, GraficaPerfil, GraficaPicos } from './Graficas';
 import Ciudad from './Ciudad';
 import Chat from './Chat';
+import { descargarCsv } from '@/lib/csv';
 
 type ResumenDia = {
   dia: string; diaSemana: string; desde: string; hasta: string; pico: number; horaPico: string;
@@ -55,6 +56,7 @@ export default function Dashboard({ datos }: { datos: Datos }) {
   const [desde, setDesde] = useState(6);
   const [hasta, setHasta] = useState(24);
   const [chatAbierto, setChatAbierto] = useState(false);
+  const [menuExportar, setMenuExportar] = useState(false);
 
   useEffect(() => {
     if (window.innerWidth >= 1280) setChatAbierto(true);
@@ -98,6 +100,28 @@ export default function Dashboard({ datos }: { datos: Datos }) {
     };
   }, [resumen, datos, dia, completos]);
 
+  // ---------- exportación a CSV (se genera en el navegador) ----------
+  const sufijo = dia ?? '1-11-feb-2026';
+  function exportar(tipo: 'dias' | 'incidentes' | 'serie') {
+    setMenuExportar(false);
+    if (tipo === 'dias') {
+      descargarCsv(`pulso-resumen-por-dia.csv`, [
+        ['dia', 'dia_semana', 'desde', 'hasta', 'pico', 'hora_pico', 'promedio', 'cobertura_pct', 'incidentes', 'minutos_en_incidente'],
+        ...datos.dias.map((d) => [d.dia, d.diaSemana, d.desde, d.hasta, d.pico, d.horaPico, d.promedio, d.coberturaPct, d.incidentes, d.minutosEnIncidente]),
+      ]);
+    } else if (tipo === 'incidentes') {
+      descargarCsv(`pulso-incidentes-${sufijo}.csv`, [
+        ['dia', 'inicio', 'fin', 'duracion_min', 'nivel_previo', 'minimo', 'hora_minimo', 'caida_pct', 'severidad'],
+        ...incidentes.map((i) => [i.dia, i.inicio, i.fin, i.duracionMin, i.nivelPrevio, i.minimo, i.horaMinimo, i.caidaPct, i.severidad]),
+      ]);
+    } else {
+      descargarCsv(`pulso-serie-${sufijo}.csv`, [
+        ['fecha_hora_colombia', 'tiendas_visibles_promedio', 'minimo_del_intervalo'],
+        ...serie.filter((p) => p.valor !== null).map((p) => [new Date(p.ts - 5 * 3600_000).toISOString().slice(0, 16).replace('T', ' '), p.valor!, p.minimo!]),
+      ]);
+    }
+  }
+
   const peor = incidentes.reduce<Incidente | null>((a, b) => (!a || b.caidaPct > a.caidaPct ? b : a), null);
   const saludo = dia ? `${resumen!.diaSemana[0].toUpperCase()}${resumen!.diaSemana.slice(1)} ${Number(dia.slice(8))} de febrero` : '11 días de operación';
 
@@ -121,7 +145,7 @@ export default function Dashboard({ datos }: { datos: Datos }) {
           <span className="lt-brillo" aria-hidden />
           <strong>El LLM no calcula</strong>
           <p>Pulso IA decide qué función llamar; las cifras salen de 67.141 mediciones reales.</p>
-          <button onClick={() => setChatAbierto(true)}>Preguntar ahora →</button>
+          <button onClick={() => setChatAbierto(true)}>Abrir Pulso IA</button>
         </div>
       </nav>
 
@@ -133,6 +157,18 @@ export default function Dashboard({ datos }: { datos: Datos }) {
           </div>
           <div className="cabecera-meta">
             <span className="vivo"><i /> {miles(datos.general.mediciones)} mediciones · cada 10 s</span>
+            <div className="exportar">
+              <button className="boton-sec" onClick={() => setMenuExportar((v) => !v)} aria-expanded={menuExportar}>
+                <svg viewBox="0 0 24 24" className="ico" aria-hidden><path d="M12 4v11M7 10l5 5 5-5M5 20h14" /></svg> Exportar
+              </button>
+              {menuExportar && (
+                <div className="exportar-menu" role="menu">
+                  <button role="menuitem" onClick={() => exportar('dias')}>Resumen por día<small>CSV · 11 días</small></button>
+                  <button role="menuitem" onClick={() => exportar('incidentes')}>Incidentes<small>CSV · {dia ? `del ${dia.slice(8)} feb` : 'todo el periodo'}</small></button>
+                  <button role="menuitem" onClick={() => exportar('serie')}>Serie de tiempo<small>CSV · {dia ? 'por minuto, franja elegida' : 'cada 5 minutos'}</small></button>
+                </div>
+              )}
+            </div>
             <button className="boton-chat" onClick={() => setChatAbierto((v) => !v)}>
               <I n="chat" /> {chatAbierto ? 'Cerrar asistente' : 'Preguntar a Pulso IA'}
             </button>

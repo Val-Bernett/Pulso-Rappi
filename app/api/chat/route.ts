@@ -1,7 +1,8 @@
 // Chatbot semántico con tool calling sobre Groq (API compatible con OpenAI).
 import OpenAI from 'openai';
 import { HERRAMIENTAS, ejecutar } from '@/lib/herramientas';
-import { DIAS, diaSemana } from '@/lib/analitica';
+import { DIAS, diaSemana, analizarArchivo } from '@/lib/analitica';
+import type OpenAIType from 'openai';
 import { respuestaLocal } from '@/lib/modo-local';
 
 export const runtime = 'nodejs';
@@ -15,15 +16,40 @@ Reglas:
 - NUNCA inventes ni calcules cifras de memoria: usa siempre las herramientas y cita sus números.
 - Una "caída" o "incidente" es una baja brusca que luego se recupera. La baja de cada noche (22:00-00:00) es el cierre normal de tiendas, no un incidente.
 - Si preguntan algo que los datos no tienen (por ejemplo, el nombre o ID de una tienda, ciudades o motivos), dilo con claridad: los datos son un total agregado, sin detalle por tienda.
-- Responde en español, breve y claro (máx. 6 líneas o una lista corta). Escribe los números grandes con separador de miles (5.766.129) o en millones (5,77 M).
+- Responde en español, breve y claro (máx. 6 líneas o una lista corta con guiones). No uses tablas ni encabezados. Escribe los números grandes con separador de miles (5.766.129) o en millones (5,77 M).
 - Si el usuario dice "hoy", "este día" o similar, usa el día que está viendo en el dashboard.`;
 
+const HERRAMIENTA_ARCHIVO: OpenAIType.Chat.Completions.ChatCompletionTool = {
+  type: 'function',
+  function: {
+    name: 'archivo_adjunto',
+    description: 'Analiza el CSV que el usuario adjuntó al chat con las mismas reglas del dashboard: rango, pico, mínimo, promedio, incidentes y cuánto coincide con los datos ya cargados.',
+    parameters: { type: 'object', properties: {} },
+  },
+};
+
 export async function POST(req: Request) {
-  const { mensajes, diaSeleccionado } = (await req.json()) as { mensajes: Mensaje[]; diaSeleccionado?: string };
+  const { mensajes, diaSeleccionado, archivo } = (await req.json()) as {
+    mensajes: Mensaje[]; diaSeleccionado?: string; archivo?: { nombre: string; puntos: [number, number][] };
+  };
   const ultima = mensajes.at(-1)?.texto ?? '';
+  const puntosArchivo = archivo?.puntos?.slice(0, 50_000) ?? [];
+
+  // Sin IA: si hay archivo, igual se analiza con las mismas reglas
+  const local = () => {
+    if (archivo && puntosArchivo.length) {
+      const r: any = analizarArchivo(archivo.nombre, puntosArchivo);
+      if (r.error) return { texto: r.error, herramientas: [] };
+      return {
+        texto: `Analicé **${r.archivo}**: ${r.mediciones} mediciones, de ${r.desde} a ${r.hasta}.\n- Pico: ${r.pico.toLocaleString('es-CO')} (${r.horaPico})\n- Mínimo: ${r.minimo.toLocaleString('es-CO')} (${r.horaMinimo})\n- Incidentes: ${r.incidentes.length}`,
+        herramientas: [{ nombre: 'archivo_adjunto', args: { archivo: r.archivo } }],
+      };
+    }
+    return respuestaLocal(ultima, diaSeleccionado);
+  };
 
   if (!process.env.GROQ_API_KEY) {
-    return Response.json({ ...respuestaLocal(ultima, diaSeleccionado), modo: 'local' });
+    return Response.json({ ...local(), modo: 'local', motivo: 'Falta la variable GROQ_API_KEY en el servidor.' });
   }
 
   const cliente = new OpenAI({ apiKey: process.env.GROQ_API_KEY, baseURL: 'https://api.groq.com/openai/v1' });
@@ -32,7 +58,8 @@ export async function POST(req: Request) {
   const historial: OpenAI.Chat.Completions.ChatCompletionMessageParam[] = [
     {
       role: 'system',
-      content: SISTEMA + (diaSeleccionado ? `\nEl usuario está viendo el día ${diaSeleccionado}.` : '\nEl usuario está viendo todos los días.'),
+      content: SISTEMA + (diaSeleccionado ? `\nEl usuario está viendo el día ${diaSeleccionado}.` : '\nEl usuario está viendo todos los días.')
+        + (archivo ? `\nEl usuario adjuntó el archivo "${archivo.nombre}" con ${puntosArchivo.length} mediciones. Para responder sobre ese archivo usa la herramienta archivo_adjunto.` : ''),
     },
     ...mensajes.slice(-10).map((m) => ({
       role: m.rol === 'usuario' ? ('user' as const) : ('assistant' as const),
@@ -47,7 +74,7 @@ export async function POST(req: Request) {
       const r = await cliente.chat.completions.create({
         model: modelo,
         messages: historial,
-        tools: HERRAMIENTAS,
+        tools: archivo ? [...HERRAMIENTAS, HERRAMIENTA_ARCHIVO] : HERRAMIENTAS,
         tool_choice: 'auto',
         temperature: 0.2,
       });
@@ -60,7 +87,9 @@ export async function POST(req: Request) {
         if (llamada.type !== 'function') continue;
         const args = JSON.parse(llamada.function.arguments || '{}');
         usadas.push({ nombre: llamada.function.name, args });
-        const resultado = ejecutar(llamada.function.name, args);
+        const resultado = llamada.function.name === 'archivo_adjunto'
+          ? analizarArchivo(archivo?.nombre ?? 'archivo', puntosArchivo)
+          : ejecutar(llamada.function.name, args);
         historial.push({ role: 'tool', tool_call_id: llamada.id, content: JSON.stringify(resultado) });
       }
     }
@@ -68,6 +97,6 @@ export async function POST(req: Request) {
   } catch (e) {
     // Si la API falla (límite de uso, red), no dejamos al usuario sin respuesta.
     console.error(e);
-    return Response.json({ ...respuestaLocal(ultima, diaSeleccionado), modo: 'local' });
+    return Response.json({ ...local(), modo: 'local', motivo: `La API de IA falló: ${(e as Error).message.slice(0, 120)}` });
   }
 }

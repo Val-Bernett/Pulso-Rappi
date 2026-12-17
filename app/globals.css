@@ -112,9 +112,11 @@ h1, h2 { font-family: var(--f-titulo); margin: 0; letter-spacing: -0.02em; }
 .lateral-tarjeta strong { position: relative; font-family: var(--f-titulo); font-size: 17px; }
 .lateral-tarjeta p { position: relative; margin: 6px 0 12px; font-size: 12.5px; color: var(--texto-2); }
 .lateral-tarjeta button {
-  position: relative; border: 0; border-radius: 12px; padding: 8px 12px; font-size: 13px; font-weight: 600; color: #fff;
-  background: linear-gradient(145deg, #ff7a4a, #e0381a); box-shadow: 0 6px 18px rgba(255, 90, 44, 0.4);
+  position: relative; width: 100%; border-radius: 12px; padding: 8px 12px; font-size: 13px; font-weight: 500; letter-spacing: 0.01em;
+  color: #ffe3d6; background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 170, 130, 0.45);
+  backdrop-filter: blur(8px); transition: 0.2s;
 }
+.lateral-tarjeta button:hover { background: rgba(255, 90, 44, 0.25); border-color: rgba(255, 170, 130, 0.8); color: #fff; }
 
 /* ---------- cabecera ---------- */
 .cabecera { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; }
@@ -244,3 +246,21 @@ h1, h2 { font-family: var(--f-titulo); margin: 0; letter-spacing: -0.02em; }
   .franja { width: 100%; }
   .dias { width: 100%; }
 }
+
+/* exportar */
+.exportar { position: relative; }
+.boton-sec {
+  display: inline-flex; align-items: center; gap: 8px; padding: 9px 14px; border-radius: 14px; font-size: 14px; font-weight: 500;
+  background: rgba(255, 255, 255, 0.05); border: 1px solid var(--borde-fuerte); color: var(--texto-2); transition: 0.2s;
+}
+.boton-sec:hover { color: var(--texto-1); border-color: rgba(170, 190, 255, 0.4); }
+.exportar-menu {
+  position: absolute; right: 0; top: calc(100% + 8px); z-index: 40; min-width: 240px; padding: 6px; border-radius: 16px;
+  background: rgba(14, 19, 40, 0.92); border: 1px solid var(--borde-fuerte); box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5); backdrop-filter: blur(18px);
+}
+.exportar-menu button {
+  display: flex; flex-direction: column; align-items: flex-start; width: 100%; text-align: left; padding: 9px 12px; border: 0;
+  border-radius: 10px; background: none; font-size: 14px; color: var(--texto-1);
+}
+.exportar-menu button:hover { background: var(--hover); }
+.exportar-menu small { font-size: 11.5px; color: var(--texto-3); font-family: var(--f-mono); }

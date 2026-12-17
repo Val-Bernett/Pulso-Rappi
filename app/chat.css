@@ -59,11 +59,11 @@
   padding: 11px 13px; color: var(--texto-1); font: inherit; font-size: 14px; outline: none;
 }
 .chat-entrada input:focus { border-color: rgba(255, 138, 76, 0.7); box-shadow: 0 0 0 3px rgba(255, 90, 44, 0.15); }
-.chat-entrada button {
+.chat-entrada .chat-enviar {
   width: 44px; border-radius: 12px; border: 0; background: linear-gradient(145deg, #ff6a3d, #d9341a); display: grid; place-items: center;
 }
-.chat-entrada button:disabled { opacity: 0.4; cursor: default; }
-.chat-entrada svg { width: 18px; height: 18px; fill: #fff; }
+.chat-entrada .chat-enviar:disabled { opacity: 0.4; cursor: default; }
+.chat-enviar svg { width: 18px; height: 18px; fill: #fff; }
 
 .chat-flotante {
   position: fixed; right: 20px; bottom: 20px; z-index: 25; width: 56px; height: 56px; border-radius: 18px; border: 0;
@@ -84,3 +84,20 @@
 .burbuja-texto strong { color: #ffd2bd; font-weight: 600; }
 .burbuja.usuario .burbuja-texto strong { color: #fff; }
 .burbuja-texto { white-space: normal; }
+
+/* herramientas del chat: adjuntar y micrófono */
+.chat-entrada { gap: 6px; align-items: stretch; }
+.chat-herr {
+  width: 38px; flex-shrink: 0; border-radius: 12px; border: 1px solid var(--borde-fuerte); background: rgba(255, 255, 255, 0.04);
+  display: grid; place-items: center; color: var(--texto-2); transition: 0.15s;
+}
+.chat-herr:hover { color: var(--texto-1); border-color: rgba(255, 138, 76, 0.6); }
+.chat-herr svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.chat-herr.grabando { color: #fff; background: rgba(255, 61, 110, 0.3); border-color: var(--critico); animation: grabando 1.2s infinite; }
+@keyframes grabando { 50% { box-shadow: 0 0 0 6px rgba(255, 61, 110, 0); } 0% { box-shadow: 0 0 0 0 rgba(255, 61, 110, 0.5); } }
+.chat-aviso { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 16px 0; font-size: 12px; color: var(--texto-3); }
+.adjunto-chip {
+  display: inline-flex; align-items: center; gap: 6px; align-self: flex-end; font-family: var(--f-mono); font-size: 11px; color: #ffd2bd;
+  background: rgba(255, 90, 44, 0.14); border: 1px solid rgba(255, 138, 76, 0.4); border-radius: 8px; padding: 2px 8px;
+}
+.adjunto-chip button { background: none; border: 0; color: inherit; padding: 0 0 0 2px; font-size: 14px; line-height: 1; }
