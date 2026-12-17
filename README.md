@@ -2,12 +2,14 @@
 
 Dashboard y chatbot semántico sobre el histórico de disponibilidad de tiendas (prueba técnica Rappi AI Interns 2026).
 
-**Demo:** _(enlace de Vercel)_
+**Demo:** https://pulso-rappi.vercel.app
 
 **Ciudad en vivo:** una maqueta ilustrada donde cada ventana encendida representa ~15 mil tiendas visibles; el cielo cambia con la hora y se puede reproducir el día completo para ver las caídas en tiempo real.
 
 ## Qué hace
 
+- **Exportar:** reporte PDF con gráficas, Excel (5 hojas) y CSV.
+- **Chat con voz y archivos:** dictado por micrófono (Chrome/Edge) y análisis de un CSV adjunto con las mismas reglas.
 - **Dashboard:** pico, promedio, incidentes y cobertura del monitoreo; serie de tiempo con incidentes y huecos marcados; perfil por hora; pico por día; tabla de incidentes y resumen por día. Filtros por día y franja horaria (también por URL: `?dia=2026-02-10`).
 - **Chatbot "Pulso IA":** responde preguntas en lenguaje natural usando *tool calling*. El modelo no calcula: decide qué función llamar y las cifras salen del código. Cada respuesta muestra qué herramientas usó.
 
