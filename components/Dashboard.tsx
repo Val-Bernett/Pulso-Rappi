@@ -102,6 +102,50 @@ export default function Dashboard({ datos }: { datos: Datos }) {
 
   // ---------- exportación a CSV (se genera en el navegador) ----------
   const sufijo = dia ?? '1-11-feb-2026';
+  async function exportarExcel() {
+    setMenuExportar(false);
+    const XLSX = await import('xlsx'); // se carga solo cuando se usa
+    const libro = XLSX.utils.book_new();
+    const hoja = (filas: (string | number)[][], anchos: number[]) => {
+      const h = XLSX.utils.aoa_to_sheet(filas);
+      h['!cols'] = anchos.map((w) => ({ wch: w }));
+      return h;
+    };
+    XLSX.utils.book_append_sheet(libro, hoja([
+      ['Pulso · Disponibilidad de tiendas'],
+      ['Métrica', 'synthetic_monitoring_visible_stores'],
+      ['Periodo', datos.general.periodo],
+      ['Mediciones', datos.general.mediciones],
+      ['Pico máximo', datos.general.picoMaximo.valor, `${datos.general.picoMaximo.dia} ${datos.general.picoMaximo.hora}`],
+      ['Incidentes', datos.incidentes.length],
+      ['Huecos de datos', datos.huecos.length],
+    ], [22, 40, 20]), 'Resumen');
+    XLSX.utils.book_append_sheet(libro, hoja([
+      ['Día', 'Día semana', 'Desde', 'Hasta', 'Pico', 'Hora pico', 'Promedio', 'Cobertura %', 'Incidentes', 'Min. en incidente'],
+      ...datos.dias.map((d) => [d.dia, d.diaSemana, d.desde, d.hasta, d.pico, d.horaPico, d.promedio, d.coberturaPct, d.incidentes, d.minutosEnIncidente]),
+    ], [12, 12, 8, 8, 12, 10, 12, 12, 11, 16]), 'Por día');
+    XLSX.utils.book_append_sheet(libro, hoja([
+      ['Día', 'Inicio', 'Fin', 'Duración (min)', 'Nivel previo', 'Mínimo', 'Hora mínimo', 'Caída %', 'Severidad'],
+      ...datos.incidentes.map((i) => [i.dia, i.inicio, i.fin, i.duracionMin, i.nivelPrevio, i.minimo, i.horaMinimo, i.caidaPct, i.severidad]),
+    ], [12, 8, 8, 14, 13, 12, 12, 10, 10]), 'Incidentes');
+    XLSX.utils.book_append_sheet(libro, hoja([
+      ['Día', 'Desde', 'Hasta', 'Minutos'],
+      ...datos.huecos.map((h) => [h.dia, h.desde, h.hasta, h.minutos]),
+    ], [12, 8, 8, 10]), 'Huecos');
+    XLSX.utils.book_append_sheet(libro, hoja([
+      ['Fecha y hora (Colombia)', 'Tiendas visibles (promedio)', 'Mínimo del intervalo'],
+      ...serie.filter((p) => p.valor !== null).map((p) => [new Date(p.ts - 5 * 3600_000).toISOString().slice(0, 16).replace('T', ' '), p.valor!, p.minimo!]),
+    ], [22, 26, 20]), dia ? `Serie ${dia.slice(8)} feb` : 'Serie 5 min');
+    XLSX.writeFile(libro, `pulso-reporte-${sufijo}.xlsx`);
+  }
+
+  function exportarPdf() {
+    setMenuExportar(false);
+    setChatAbierto(false);
+    // espera a que se cierre el chat y se redibujen las gráficas antes de imprimir
+    setTimeout(() => window.print(), 450);
+  }
+
   function exportar(tipo: 'dias' | 'incidentes' | 'serie') {
     setMenuExportar(false);
     if (tipo === 'dias') {
@@ -150,6 +194,10 @@ export default function Dashboard({ datos }: { datos: Datos }) {
       </nav>
 
       <main className="principal" id="inicio">
+        <div className="solo-impresion encabezado-reporte">
+          <strong>Pulso · Reporte de disponibilidad de tiendas</strong>
+          <span>{dia ? `Día ${dia}` : '1 al 11 de febrero de 2026'} · métrica synthetic_monitoring_visible_stores · hora de Colombia</span>
+        </div>
         <header className="cabecera">
           <div>
             <span className="sobretitulo">Monitoreo sintético · 1–11 feb 2026 · hora de Colombia</span>
@@ -163,6 +211,9 @@ export default function Dashboard({ datos }: { datos: Datos }) {
               </button>
               {menuExportar && (
                 <div className="exportar-menu" role="menu">
+                  <button role="menuitem" onClick={exportarPdf}>Reporte PDF con gráficas<small>Elige «Guardar como PDF» al imprimir</small></button>
+                  <button role="menuitem" onClick={exportarExcel}>Excel completo<small>XLSX · 5 hojas</small></button>
+                  <hr />
                   <button role="menuitem" onClick={() => exportar('dias')}>Resumen por día<small>CSV · 11 días</small></button>
                   <button role="menuitem" onClick={() => exportar('incidentes')}>Incidentes<small>CSV · {dia ? `del ${dia.slice(8)} feb` : 'todo el periodo'}</small></button>
                   <button role="menuitem" onClick={() => exportar('serie')}>Serie de tiempo<small>CSV · {dia ? 'por minuto, franja elegida' : 'cada 5 minutos'}</small></button>

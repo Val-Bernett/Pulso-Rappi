@@ -81,7 +81,7 @@ h1, h2 { font-family: var(--f-titulo); margin: 0; letter-spacing: -0.02em; }
 /* ---------- menú lateral ---------- */
 .lateral {
   position: fixed; left: 14px; top: 14px; bottom: 14px; width: calc(var(--lateral-ancho) - 28px); z-index: 20;
-  border-radius: 26px; padding: 20px 14px; display: flex; flex-direction: column; gap: 4px;
+  border-radius: 26px; padding: 20px 14px; display: flex; flex-direction: column; gap: 4px; overflow-y: auto; scrollbar-width: none;
 }
 .marca { display: flex; align-items: center; gap: 12px; padding: 0 6px 18px; }
 .marca strong { display: block; font-family: var(--f-titulo); font-size: 24px; font-weight: 800; line-height: 1; letter-spacing: -0.03em; }
@@ -264,3 +264,35 @@ h1, h2 { font-family: var(--f-titulo); margin: 0; letter-spacing: -0.02em; }
 }
 .exportar-menu button:hover { background: var(--hover); }
 .exportar-menu small { font-size: 11.5px; color: var(--texto-3); font-family: var(--f-mono); }
+
+.exportar-menu hr { border: 0; border-top: 1px solid var(--borde); margin: 4px 8px; }
+
+/* pantallas bajas (portátiles): que la tarjeta lateral quepa completa */
+@media (max-height: 820px) {
+  .marca { padding-bottom: 10px; }
+  .nav { padding: 8px 12px; }
+  .lateral-tarjeta { padding: 12px 14px; }
+  .lateral-tarjeta p { font-size: 12px; margin: 4px 0 10px; }
+}
+@media (max-height: 680px) { .lateral-tarjeta p { display: none; } .lateral-tarjeta strong { display: block; margin-bottom: 8px; } }
+
+/* ---------- reporte PDF (impresión) ---------- */
+.solo-impresion { display: none; }
+@media print {
+  @page { size: A4 landscape; margin: 10mm; }
+  * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+  html, body { background: var(--fondo) !important; }
+  .lateral, .chat, .chat-flotante, .cabecera-meta, .filtros, .ciudad-controles, .nota-ciudad, .chip-incidente { display: none !important; }
+  .app, .app.con-chat { padding: 0 !important; }
+  .principal { max-width: none; padding: 0; gap: 12px; }
+  .solo-impresion { display: flex; flex-direction: column; gap: 2px; }
+  .encabezado-reporte strong { font-family: var(--f-titulo); font-size: 18px; color: #ff8a5c; }
+  .encabezado-reporte span { font-size: 11px; color: var(--texto-3); }
+  .vidrio, .panel, .kpi, .ciudad .vidrio { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; box-shadow: none !important; }
+  .ciudad-escena { transform: none; box-shadow: none; height: 330px; }
+  .panel, .kpis, .rejilla > section, .ciudad { break-inside: avoid; }
+  .rejilla { grid-template-columns: 1fr 1fr !important; }
+  .kpis { grid-template-columns: repeat(4, 1fr) !important; }
+  .fondo::after { display: none; }
+  .repartidor, .ola, .luz-antena, .vivo i { animation: none !important; }
+}
