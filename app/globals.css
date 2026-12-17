@@ -230,7 +230,7 @@ h1, h2 { font-family: var(--f-titulo); margin: 0; letter-spacing: -0.02em; }
   .kpis { grid-template-columns: 1fr 1fr; }
   .rejilla { grid-template-columns: 1fr; }
 }
-@media (max-width: 900px) {
+@media (max-width: 760px) {
   .app { padding-left: 0; }
   .lateral { display: none; }
 }

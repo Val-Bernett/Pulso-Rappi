@@ -127,6 +127,7 @@ export default function Ciudad({ dia, serie, incidentes, picoGlobal, onPreguntar
 
   return (
     <section className={`ciudad ${incActual ? 'en-incidente' : ''}`} id="ciudad" aria-label="Ciudad de tiendas">
+      <div className="ciudad-maqueta">
       <div className="ciudad-escena">
         <svg viewBox="0 0 800 400" preserveAspectRatio="xMidYMid slice" role="img"
           aria-label={`${miles(p.valor)} tiendas visibles a las ${hora(p.ts)}`}>
@@ -204,7 +205,7 @@ export default function Ciudad({ dia, serie, incidentes, picoGlobal, onPreguntar
                 <g className="ventanas">
                   {b.ventanas.map((v, j) => (
                     <rect key={j} x={v.x} y={v.y} width="4" height="6" rx="0.8"
-                      className={v.u < fraccion ? (incActual && v.u > fraccion * 0.7 ? 'v v-parpadea' : 'v v-on') : 'v'} />
+                      className={v.u < fraccion ? (incActual && v.u > fraccion * 0.7 ? 'v v-parpadea' : v.u < fraccion * 0.18 ? 'v v-on v-fria' : 'v v-on') : 'v'} />
                   ))}
                 </g>
                 {b.toldo && (
@@ -254,6 +255,10 @@ export default function Ciudad({ dia, serie, incidentes, picoGlobal, onPreguntar
           <span><i className="ley-rider" /> repartidores en la calle</span>
         </div>
       </div>
+
+      <div className="ciudad-base" aria-hidden />
+      </div>
+      <div className="ciudad-sombra" aria-hidden />
 
       <div className="ciudad-controles">
         <button className="vidrio-boton primario" onClick={() => { if (i >= puntos.length - 1) setI(0); setJugando((v) => !v); }}>
