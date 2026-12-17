@@ -4,6 +4,8 @@ import type OpenAI from 'openai';
 import * as A from './analitica';
 
 const dia = { type: 'string', description: 'Día en formato AAAA-MM-DD, por ejemplo 2026-02-10' } as const;
+// día opcional: el modelo a veces lo omite, lo manda vacío o null; todo eso significa "todos los días"
+const diaOpcional = { type: ['string', 'null'], description: 'Opcional. Día AAAA-MM-DD; omítelo para todos los días.' } as const;
 const hora = { type: 'string', description: 'Hora HH:MM en hora de Colombia, por ejemplo 15:30' } as const;
 
 export const HERRAMIENTAS: OpenAI.Chat.Completions.ChatCompletionTool[] = [
@@ -31,8 +33,8 @@ export const HERRAMIENTAS: OpenAI.Chat.Completions.ChatCompletionTool[] = [
       parameters: {
         type: 'object',
         properties: {
-          umbral_pct: { type: 'number', description: 'Porcentaje mínimo de caída en 5 minutos. Por defecto 12.' },
-          dia,
+          umbral_pct: { type: ['number', 'null'], description: 'Opcional. Porcentaje mínimo de caída en 5 minutos. Por defecto 12.' },
+          dia: diaOpcional,
         },
       },
     },
@@ -42,7 +44,7 @@ export const HERRAMIENTAS: OpenAI.Chat.Completions.ChatCompletionTool[] = [
     function: {
       name: 'perfil_horario',
       description: 'Promedio de tiendas visibles por cada hora del día (0-23). Sin día = promedio de todos los días.',
-      parameters: { type: 'object', properties: { dia } },
+      parameters: { type: 'object', properties: { dia: diaOpcional } },
     },
   },
   {
@@ -89,14 +91,22 @@ export const HERRAMIENTAS: OpenAI.Chat.Completions.ChatCompletionTool[] = [
 
 type Args = Record<string, any>;
 
+// "", null, "todos" o ausente = sin filtro de día
+const diaOVacio = (d: unknown) => (typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d.trim()) ? d.trim() : undefined);
+
 export function ejecutar(nombre: string, args: Args): unknown {
+  args = args ?? {};
   try {
     switch (nombre) {
       case 'resumen_general': return A.resumenGeneral();
       case 'resumen_dia': return A.resumenDia(args.dia);
       case 'listar_incidentes':
-        return A.incidentes(args.umbral_pct ?? 12, args.dia).map(({ inicioTs, finTs, ...r }) => r);
-      case 'perfil_horario': return A.perfilHorario(args.dia);
+        return A.incidentes(Number(args.umbral_pct) || 12, diaOVacio(args.dia)).map(({ inicioTs, finTs, ...r }) => r);
+      case 'perfil_horario': {
+        const perfil = A.perfilHorario(diaOVacio(args.dia));
+        const pico = perfil.reduce((a, b) => (b.promedio > a.promedio ? b : a));
+        return { dia: diaOVacio(args.dia) ?? 'todos los días', horaConMasTiendas: `${pico.hora}:00`, promedioEnEsaHora: pico.promedio, porHora: perfil };
+      }
       case 'valor_en': return A.valorEn(args.dia, args.hora);
       case 'estadistica_rango': return A.estadisticaRango(args.dia, args.desde, args.hasta);
       case 'comparar_dias': return A.compararDias(args.dia_a, args.dia_b);

@@ -33,6 +33,16 @@ export function respuestaLocal(pregunta: string, diaSeleccionado?: string) {
     const { r, h } = usar('huecos_de_datos');
     return { texto: `Hay ${r.length} huecos de datos en horario de operación. El mayor: ${r.sort((a: any, b: any) => b.minutos - a.minutos)[0].dia} de ${r[0].desde} a ${r[0].hasta} (${r[0].minutos} min).`, herramientas: [h] };
   }
+  // "¿a qué hora…?" sin un día en la pregunta: perfil de todos los días
+  if (/hora/.test(t) && !buscarDia(t)) {
+    const { r, h } = usar('perfil_horario', {});
+    const top = [...r.porHora].sort((a: any, b: any) => b.promedio - a.promedio).slice(0, 3);
+    return {
+      texto: `En promedio de los 11 días, la hora con más tiendas visibles es las **${r.horaConMasTiendas}** (${fmt(r.promedioEnEsaHora)}).\n` +
+        top.map((x: any) => `- ${x.hora}:00 → ${fmt(x.promedio)}`).join('\n'),
+      herramientas: [h],
+    };
+  }
   if (/(hora|pico|maxim)/.test(t) && dia) {
     const { r, h } = usar('resumen_dia', { dia });
     return { texto: `El ${r.diaSemana} ${dia} el pico fue de ${fmt(r.pico)} tiendas visibles a las ${r.horaPico}. Promedio del día: ${fmt(r.promedio)}.`, herramientas: [h] };

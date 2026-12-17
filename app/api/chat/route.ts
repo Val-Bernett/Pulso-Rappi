@@ -71,13 +71,20 @@ export async function POST(req: Request) {
   try {
     // Bucle del agente: el modelo pide herramientas, las ejecutamos y le devolvemos el resultado.
     for (let vuelta = 0; vuelta < 5; vuelta++) {
-      const r = await cliente.chat.completions.create({
+      const pedir = (temperatura: number) => cliente.chat.completions.create({
         model: modelo,
         messages: historial,
         tools: archivo ? [...HERRAMIENTAS, HERRAMIENTA_ARCHIVO] : HERRAMIENTAS,
         tool_choice: 'auto',
-        temperature: 0.2,
+        temperature: temperatura,
       });
+      let r;
+      try { r = await pedir(0.2); }
+      catch (e) {
+        // Groq rechaza (400) cuando el modelo arma mal una llamada: se reintenta una vez antes de caer al modo sin IA
+        if ((e as { status?: number }).status === 400) r = await pedir(0);
+        else throw e;
+      }
       const msg = r.choices[0].message;
       if (!msg.tool_calls?.length) {
         return Response.json({ texto: msg.content ?? '', herramientas: usadas, modo: 'ia' });

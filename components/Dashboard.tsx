@@ -1,11 +1,12 @@
 'use client';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Incidente } from '@/lib/analitica';
 import { etiquetaDia, miles, millones } from './formato';
 import { GraficaSerie, GraficaPerfil, GraficaPicos } from './Graficas';
 import Ciudad from './Ciudad';
 import Chat from './Chat';
 import { descargarCsv } from '@/lib/csv';
+import { exportarExcel as generarExcel, exportarPdf as generarPdf, type DatosReporte } from '@/lib/exportar';
 
 type ResumenDia = {
   dia: string; diaSemana: string; desde: string; hasta: string; pico: number; horaPico: string;
@@ -57,6 +58,17 @@ export default function Dashboard({ datos }: { datos: Datos }) {
   const [hasta, setHasta] = useState(24);
   const [chatAbierto, setChatAbierto] = useState(false);
   const [menuExportar, setMenuExportar] = useState(false);
+  const [exportando, setExportando] = useState('');
+  const refExportar = useRef<HTMLDivElement>(null);
+  // cerrar el menú Exportar al tocar fuera de él o con Escape
+  useEffect(() => {
+    if (!menuExportar) return;
+    const fuera = (e: MouseEvent) => { if (!refExportar.current?.contains(e.target as Node)) setMenuExportar(false); };
+    const tecla = (e: KeyboardEvent) => { if (e.key === 'Escape') setMenuExportar(false); };
+    document.addEventListener('mousedown', fuera);
+    document.addEventListener('keydown', tecla);
+    return () => { document.removeEventListener('mousedown', fuera); document.removeEventListener('keydown', tecla); };
+  }, [menuExportar]);
 
   useEffect(() => {
     if (window.innerWidth >= 1280) setChatAbierto(true);
@@ -102,48 +114,32 @@ export default function Dashboard({ datos }: { datos: Datos }) {
 
   // ---------- exportación a CSV (se genera en el navegador) ----------
   const sufijo = dia ?? '1-11-feb-2026';
-  async function exportarExcel() {
-    setMenuExportar(false);
-    const XLSX = await import('xlsx'); // se carga solo cuando se usa
-    const libro = XLSX.utils.book_new();
-    const hoja = (filas: (string | number)[][], anchos: number[]) => {
-      const h = XLSX.utils.aoa_to_sheet(filas);
-      h['!cols'] = anchos.map((w) => ({ wch: w }));
-      return h;
-    };
-    XLSX.utils.book_append_sheet(libro, hoja([
-      ['Pulso · Disponibilidad de tiendas'],
-      ['Métrica', 'synthetic_monitoring_visible_stores'],
-      ['Periodo', datos.general.periodo],
-      ['Mediciones', datos.general.mediciones],
-      ['Pico máximo', datos.general.picoMaximo.valor, `${datos.general.picoMaximo.dia} ${datos.general.picoMaximo.hora}`],
-      ['Incidentes', datos.incidentes.length],
-      ['Huecos de datos', datos.huecos.length],
-    ], [22, 40, 20]), 'Resumen');
-    XLSX.utils.book_append_sheet(libro, hoja([
-      ['Día', 'Día semana', 'Desde', 'Hasta', 'Pico', 'Hora pico', 'Promedio', 'Cobertura %', 'Incidentes', 'Min. en incidente'],
-      ...datos.dias.map((d) => [d.dia, d.diaSemana, d.desde, d.hasta, d.pico, d.horaPico, d.promedio, d.coberturaPct, d.incidentes, d.minutosEnIncidente]),
-    ], [12, 12, 8, 8, 12, 10, 12, 12, 11, 16]), 'Por día');
-    XLSX.utils.book_append_sheet(libro, hoja([
-      ['Día', 'Inicio', 'Fin', 'Duración (min)', 'Nivel previo', 'Mínimo', 'Hora mínimo', 'Caída %', 'Severidad'],
-      ...datos.incidentes.map((i) => [i.dia, i.inicio, i.fin, i.duracionMin, i.nivelPrevio, i.minimo, i.horaMinimo, i.caidaPct, i.severidad]),
-    ], [12, 8, 8, 14, 13, 12, 12, 10, 10]), 'Incidentes');
-    XLSX.utils.book_append_sheet(libro, hoja([
-      ['Día', 'Desde', 'Hasta', 'Minutos'],
-      ...datos.huecos.map((h) => [h.dia, h.desde, h.hasta, h.minutos]),
-    ], [12, 8, 8, 10]), 'Huecos');
-    XLSX.utils.book_append_sheet(libro, hoja([
-      ['Fecha y hora (Colombia)', 'Tiendas visibles (promedio)', 'Mínimo del intervalo'],
-      ...serie.filter((p) => p.valor !== null).map((p) => [new Date(p.ts - 5 * 3600_000).toISOString().slice(0, 16).replace('T', ' '), p.valor!, p.minimo!]),
-    ], [22, 26, 20]), dia ? `Serie ${dia.slice(8)} feb` : 'Serie 5 min');
-    XLSX.writeFile(libro, `pulso-reporte-${sufijo}.xlsx`);
-  }
+  const reporte = (): DatosReporte => ({
+    titulo: dia ? `${resumen!.diaSemana} ${Number(dia.slice(8))} de febrero de 2026` : '1 al 11 de febrero de 2026',
+    sufijo,
+    kpis: [
+      { etiqueta: 'Pico de tiendas visibles', valor: millones(kpis.pico), detalle: `${miles(kpis.pico)} · ${kpis.picoDet}` },
+      { etiqueta: 'Promedio visible', valor: millones(kpis.promedio), detalle: kpis.promedioDet },
+      { etiqueta: 'Incidentes de caída', valor: String(kpis.incidentes), detalle: kpis.incDet },
+      { etiqueta: 'Cobertura del monitoreo', valor: `${kpis.cobertura}%`, detalle: kpis.cobDet },
+    ],
+    dias: datos.dias,
+    incidentes,
+    huecos: dia ? datos.huecos.filter((h) => h.dia === dia) : datos.huecos,
+    serie,
+  });
 
-  function exportarPdf() {
+  async function exportarArchivo(tipo: 'pdf' | 'excel') {
     setMenuExportar(false);
-    setChatAbierto(false);
-    // espera a que se cierre el chat y se redibujen las gráficas antes de imprimir
-    setTimeout(() => window.print(), 450);
+    setExportando(tipo === 'pdf' ? 'Generando PDF…' : 'Generando Excel…');
+    try {
+      if (tipo === 'pdf') await generarPdf(reporte()); else await generarExcel(reporte());
+      setExportando('');
+    } catch (e) {
+      console.error(e);
+      setExportando('No se pudo exportar. Intenta de nuevo.');
+      setTimeout(() => setExportando(''), 4000);
+    }
   }
 
   function exportar(tipo: 'dias' | 'incidentes' | 'serie') {
@@ -205,14 +201,14 @@ export default function Dashboard({ datos }: { datos: Datos }) {
           </div>
           <div className="cabecera-meta">
             <span className="vivo"><i /> {miles(datos.general.mediciones)} mediciones · cada 10 s</span>
-            <div className="exportar">
-              <button className="boton-sec" onClick={() => setMenuExportar((v) => !v)} aria-expanded={menuExportar}>
-                <svg viewBox="0 0 24 24" className="ico" aria-hidden><path d="M12 4v11M7 10l5 5 5-5M5 20h14" /></svg> Exportar
+            <div className="exportar" ref={refExportar}>
+              <button className="boton-sec" onClick={() => setMenuExportar((v) => !v)} aria-expanded={menuExportar} disabled={!!exportando && exportando.startsWith('Generando')}>
+                <svg viewBox="0 0 24 24" className="ico" aria-hidden><path d="M12 4v11M7 10l5 5 5-5M5 20h14" /></svg> {exportando || 'Exportar'}
               </button>
               {menuExportar && (
                 <div className="exportar-menu" role="menu">
-                  <button role="menuitem" onClick={exportarPdf}>Reporte PDF con gráficas<small>Elige «Guardar como PDF» al imprimir</small></button>
-                  <button role="menuitem" onClick={exportarExcel}>Excel completo<small>XLSX · 5 hojas</small></button>
+                  <button role="menuitem" onClick={() => exportarArchivo('pdf')}>Reporte PDF<small>3 páginas · cifras, gráficas y tablas</small></button>
+                  <button role="menuitem" onClick={() => exportarArchivo('excel')}>Excel con gráficas<small>XLSX · gráficas + 4 hojas de datos</small></button>
                   <hr />
                   <button role="menuitem" onClick={() => exportar('dias')}>Resumen por día<small>CSV · 11 días</small></button>
                   <button role="menuitem" onClick={() => exportar('incidentes')}>Incidentes<small>CSV · {dia ? `del ${dia.slice(8)} feb` : 'todo el periodo'}</small></button>

@@ -50,7 +50,7 @@ export function GraficaSerie({ serie, incidentes, huecos, porDia }: {
   const marcas: number[] = [];
   if (porDia) for (let t = Math.ceil(x0 / 7_200_000) * 7_200_000 + 3_600_000; t <= x1; t += 7_200_000) if (t >= x0) marcas.push(t);
   return (
-    <div className="grafica grafica-alta">
+    <div className="grafica grafica-alta" data-grafica="serie">
       <ResponsiveContainer width="100%" height="100%">
         <AreaChart data={serie} margin={{ top: 12, right: 8, left: 0, bottom: 0 }}>
           <defs>
@@ -108,7 +108,7 @@ export function GraficaPerfil({ general, delDia }: {
     dia: delDia?.find((d) => d.hora === g.hora)?.promedio ?? null,
   }));
   return (
-    <div className="grafica">
+    <div className="grafica" data-grafica="perfil">
       {delDia && (
         <div className="leyenda">
           <span><i className="ley-barra" /> Día elegido</span>
@@ -144,7 +144,7 @@ export function GraficaPicos({ dias, seleccionado, onElegir }: {
 }) {
   const datos = dias.map((d) => ({ ...d, etiqueta: `${etiquetaDia(d.dia).semana} ${etiquetaDia(d.dia).numero}` }));
   return (
-    <div className="grafica">
+    <div className="grafica" data-grafica="picos">
       <ResponsiveContainer width="100%" height="100%">
         <BarChart data={datos} margin={{ top: 8, right: 8, left: 0, bottom: 0 }} barCategoryGap="22%">
           <CartesianGrid stroke={C.rejilla} vertical={false} />

@@ -9,12 +9,14 @@
     "start": "next start"
   },
   "dependencies": {
+    "exceljs": "^4.4.0",
+    "jspdf": "^2.5.2",
+    "jspdf-autotable": "^3.8.4",
     "next": "^15.5.31",
     "openai": "^5.23.2",
     "react": "^19.1.10",
     "react-dom": "^19.1.10",
-    "recharts": "^2.15.4",
-    "xlsx": "^0.18.5"
+    "recharts": "^2.15.4"
   },
   "devDependencies": {
     "@types/node": "^22.18.6",

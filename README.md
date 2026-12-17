@@ -4,11 +4,11 @@ Dashboard y chatbot semántico sobre el histórico de disponibilidad de tiendas 
 
 **Demo:** https://pulso-rappi.vercel.app
 
-**Ciudad en vivo:** una maqueta ilustrada donde cada ventana encendida representa ~15 mil tiendas visibles; el cielo cambia con la hora y se puede reproducir el día completo para ver las caídas en tiempo real.
+**Ciudad en vivo:** una maqueta ilustrada donde cada ventana encendida representa ~13 mil tiendas visibles; el cielo cambia con la hora y se puede reproducir el día completo para ver las caídas en tiempo real.
 
 ## Qué hace
 
-- **Exportar:** reporte PDF con gráficas, Excel (5 hojas) y CSV.
+- **Exportar:** reporte PDF con gráficas, Excel con gráficas y hojas de datos, y CSV.
 - **Chat con voz y archivos:** dictado por micrófono (Chrome/Edge) y análisis de un CSV adjunto con las mismas reglas.
 - **Dashboard:** pico, promedio, incidentes y cobertura del monitoreo; serie de tiempo con incidentes y huecos marcados; perfil por hora; pico por día; tabla de incidentes y resumen por día. Filtros por día y franja horaria (también por URL: `?dia=2026-02-10`).
 - **Chatbot "Pulso IA":** responde preguntas en lenguaje natural usando *tool calling*. El modelo no calcula: decide qué función llamar y las cifras salen del código. Cada respuesta muestra qué herramientas usó.
@@ -25,6 +25,17 @@ Los 201 CSV no son eventos por tienda: son exportes de **una sola métrica agreg
 | Incidentes reales | Caída > 12% en 5 min **que luego se recupera**: 4 en 11 días |
 | Peor incidente | **Mar 10 feb, 15:24–16:42**: de 5,77 M a 1,6 M tiendas visibles (−72,2%, 78 min) |
 | Huecos de monitoreo | 7; el mayor, 8 feb 19:00–19:59 (justo durante otra caída del −46,7%) |
+
+## Decisiones y por qué
+
+| Decisión | Por qué |
+|---|---|
+| **Tool calling** en vez de pasarle el CSV al modelo | Con 67.141 filas el modelo se satura e inventa cifras. Con 8 funciones, el LLM solo decide qué llamar y los números salen del código. |
+| **Incidente = caída de más del 12% en 5 minutos que luego se recupera** | Sin la condición de recuperación, el detector marcaba 24 "caídas" que en realidad eran el cierre normal de cada noche. Con ella quedan 4 incidentes reales. |
+| **Plan B sin IA** | Si la API falla o no hay clave, un enrutador por palabras clave usa las mismas funciones: el chat nunca se cae y avisa el motivo. |
+| **Groq con `gpt-oss-120b`** | Responde en menos de un segundo, tiene plan gratuito y elige bien las funciones. |
+| **Un solo motor de cálculo** (`lib/analitica.ts`) | El dashboard y el chatbot leen lo mismo, así que una gráfica y una respuesta nunca se contradicen. |
+| **Ser honesto con los límites de los datos** | No hay ID de tienda; si alguien pregunta por una tienda, el chat lo explica en vez de inventar. |
 
 ## Arquitectura
 
