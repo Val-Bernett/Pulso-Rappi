@@ -1,0 +1,73 @@
+// Chatbot semántico con tool calling sobre Groq (API compatible con OpenAI).
+import OpenAI from 'openai';
+import { HERRAMIENTAS, ejecutar } from '@/lib/herramientas';
+import { DIAS, diaSemana } from '@/lib/analitica';
+import { respuestaLocal } from '@/lib/modo-local';
+
+export const runtime = 'nodejs';
+
+type Mensaje = { rol: 'usuario' | 'asistente'; texto: string };
+
+const SISTEMA = `Eres "Pulso", el analista de disponibilidad de tiendas de Rappi dentro de un dashboard.
+Datos: métrica synthetic_monitoring_visible_stores = cantidad de tiendas visibles para los usuarios según el monitoreo sintético, una medición cada 10 s.
+Días disponibles (hora de Colombia): ${DIAS.map((d) => `${d} (${diaSemana(d)})`).join(', ')}. El día operativo va de ~06:10 a ~00:06; el 2026-02-11 está incompleto (hasta 15:00).
+Reglas:
+- NUNCA inventes ni calcules cifras de memoria: usa siempre las herramientas y cita sus números.
+- Una "caída" o "incidente" es una baja brusca que luego se recupera. La baja de cada noche (22:00-00:00) es el cierre normal de tiendas, no un incidente.
+- Si preguntan algo que los datos no tienen (por ejemplo, el nombre o ID de una tienda, ciudades o motivos), dilo con claridad: los datos son un total agregado, sin detalle por tienda.
+- Responde en español, breve y claro (máx. 6 líneas o una lista corta). Escribe los números grandes con separador de miles (5.766.129) o en millones (5,77 M).
+- Si el usuario dice "hoy", "este día" o similar, usa el día que está viendo en el dashboard.`;
+
+export async function POST(req: Request) {
+  const { mensajes, diaSeleccionado } = (await req.json()) as { mensajes: Mensaje[]; diaSeleccionado?: string };
+  const ultima = mensajes.at(-1)?.texto ?? '';
+
+  if (!process.env.GROQ_API_KEY) {
+    return Response.json({ ...respuestaLocal(ultima, diaSeleccionado), modo: 'local' });
+  }
+
+  const cliente = new OpenAI({ apiKey: process.env.GROQ_API_KEY, baseURL: 'https://api.groq.com/openai/v1' });
+  const modelo = process.env.GROQ_MODEL || 'openai/gpt-oss-120b';
+
+  const historial: OpenAI.Chat.Completions.ChatCompletionMessageParam[] = [
+    {
+      role: 'system',
+      content: SISTEMA + (diaSeleccionado ? `\nEl usuario está viendo el día ${diaSeleccionado}.` : '\nEl usuario está viendo todos los días.'),
+    },
+    ...mensajes.slice(-10).map((m) => ({
+      role: m.rol === 'usuario' ? ('user' as const) : ('assistant' as const),
+      content: m.texto,
+    })),
+  ];
+
+  const usadas: { nombre: string; args: Record<string, unknown> }[] = [];
+  try {
+    // Bucle del agente: el modelo pide herramientas, las ejecutamos y le devolvemos el resultado.
+    for (let vuelta = 0; vuelta < 5; vuelta++) {
+      const r = await cliente.chat.completions.create({
+        model: modelo,
+        messages: historial,
+        tools: HERRAMIENTAS,
+        tool_choice: 'auto',
+        temperature: 0.2,
+      });
+      const msg = r.choices[0].message;
+      if (!msg.tool_calls?.length) {
+        return Response.json({ texto: msg.content ?? '', herramientas: usadas, modo: 'ia' });
+      }
+      historial.push(msg);
+      for (const llamada of msg.tool_calls) {
+        if (llamada.type !== 'function') continue;
+        const args = JSON.parse(llamada.function.arguments || '{}');
+        usadas.push({ nombre: llamada.function.name, args });
+        const resultado = ejecutar(llamada.function.name, args);
+        historial.push({ role: 'tool', tool_call_id: llamada.id, content: JSON.stringify(resultado) });
+      }
+    }
+    return Response.json({ texto: 'No pude terminar el análisis. ¿Puedes reformular la pregunta?', herramientas: usadas, modo: 'ia' });
+  } catch (e) {
+    // Si la API falla (límite de uso, red), no dejamos al usuario sin respuesta.
+    console.error(e);
+    return Response.json({ ...respuestaLocal(ultima, diaSeleccionado), modo: 'local' });
+  }
+}
