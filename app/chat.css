@@ -2,8 +2,8 @@
 .chat {
   position: fixed; top: 0; right: 0; bottom: 0; width: var(--chat-ancho); z-index: 30;
   display: flex; flex-direction: column;
-  background: linear-gradient(180deg, rgba(31, 23, 20, 0.97), rgba(20, 15, 13, 0.98));
-  border-left: 1px solid var(--borde-fuerte); backdrop-filter: blur(16px);
+  background: linear-gradient(180deg, rgba(20, 27, 54, 0.82), rgba(9, 13, 28, 0.9));
+  border-left: 1px solid var(--borde-fuerte); backdrop-filter: blur(22px) saturate(1.3);
   transform: translateX(100%); transition: transform 0.3s ease; visibility: hidden;
 }
 .chat.abierto { transform: none; visibility: visible; box-shadow: -20px 0 60px rgba(0, 0, 0, 0.4); }
@@ -75,3 +75,12 @@
 @media (max-width: 600px) {
   .chat { width: 100%; }
 }
+
+/* texto con formato (negritas y listas que devuelve la IA) */
+.burbuja-texto p { margin: 0 0 6px; }
+.burbuja-texto p:last-child { margin: 0; }
+.burbuja-texto ul { margin: 4px 0 6px; padding-left: 18px; }
+.burbuja-texto li { margin: 2px 0; }
+.burbuja-texto strong { color: #ffd2bd; font-weight: 600; }
+.burbuja.usuario .burbuja-texto strong { color: #fff; }
+.burbuja-texto { white-space: normal; }

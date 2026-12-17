@@ -4,6 +4,8 @@ Dashboard y chatbot semántico sobre el histórico de disponibilidad de tiendas 
 
 **Demo:** _(enlace de Vercel)_
 
+**Ciudad en vivo:** una maqueta ilustrada donde cada ventana encendida representa ~15 mil tiendas visibles; el cielo cambia con la hora y se puede reproducir el día completo para ver las caídas en tiempo real.
+
 ## Qué hace
 
 - **Dashboard:** pico, promedio, incidentes y cobertura del monitoreo; serie de tiempo con incidentes y huecos marcados; perfil por hora; pico por día; tabla de incidentes y resumen por día. Filtros por día y franja horaria (también por URL: `?dia=2026-02-10`).

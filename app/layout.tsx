@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { Bricolage_Grotesque, IBM_Plex_Sans, IBM_Plex_Mono } from 'next/font/google';
 import './globals.css';
 import './chat.css';
+import './ciudad.css';
 
 const titulo = Bricolage_Grotesque({ subsets: ['latin'], variable: '--f-titulo', weight: ['500', '700', '800'] });
 const texto = IBM_Plex_Sans({ subsets: ['latin'], variable: '--f-texto', weight: ['400', '500', '600'] });

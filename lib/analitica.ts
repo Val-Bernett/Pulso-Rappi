@@ -157,6 +157,8 @@ export function resumenDia(dia: string) {
     mediciones: p.length,
     incidentes: inc.length,
     minutosEnIncidente: redondear(inc.reduce((s, x) => s + x.duracionMin, 0)),
+    peorCaidaPct: inc.length ? Math.max(...inc.map((x) => x.caidaPct)) : 0,
+    nota: 'Los incidentes usan un umbral de 12% en 5 min; peorCaidaPct es la caída real del peor incidente del día.',
   };
 }
 

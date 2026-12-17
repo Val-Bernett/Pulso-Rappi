@@ -12,6 +12,24 @@ const SUGERENCIAS = [
   '¿Hubo huecos en el monitoreo?',
 ];
 
+// Formato mínimo para lo que responde el modelo: **negrita** y listas con "-" o "•".
+function enLinea(t: string) {
+  return t.split(/(\*\*[^*]+\*\*)/g).map((x, k) =>
+    x.startsWith('**') && x.endsWith('**') ? <strong key={k}>{x.slice(2, -2)}</strong> : x);
+}
+function Formato({ texto }: { texto: string }) {
+  const bloques: React.ReactNode[] = [];
+  let lista: string[] = [];
+  const cerrar = () => { if (lista.length) { bloques.push(<ul key={bloques.length}>{lista.map((l, k) => <li key={k}>{enLinea(l)}</li>)}</ul>); lista = []; } };
+  for (const linea of texto.split('\n')) {
+    const l = linea.trim();
+    if (/^([-•*]|\d+\.)\s+/.test(l)) lista.push(l.replace(/^([-•*]|\d+\.)\s+/, ''));
+    else { cerrar(); if (l) bloques.push(<p key={bloques.length}>{enLinea(l)}</p>); }
+  }
+  cerrar();
+  return <>{bloques}</>;
+}
+
 const NOMBRES: Record<string, string> = {
   resumen_general: 'Resumen general',
   resumen_dia: 'Resumen del día',
@@ -83,7 +101,7 @@ export default function Chat({ abierto, onCerrar, diaSeleccionado }: {
         )}
         {mensajes.map((m, i) => (
           <div key={i} className={`burbuja ${m.rol}`}>
-            <div className="burbuja-texto">{m.texto}</div>
+            <div className="burbuja-texto">{m.rol === 'asistente' ? <Formato texto={m.texto} /> : m.texto}</div>
             {!!m.herramientas?.length && (
               <div className="usadas">
                 {m.herramientas.map((h, k) => (

@@ -1,0 +1,66 @@
+/* ===== Ciudad en vivo: maqueta + vidrio flotante ===== */
+.ciudad { position: relative; scroll-margin-top: 20px; }
+.ciudad-escena {
+  position: relative; border-radius: 28px; overflow: hidden; height: 400px;
+  border: 1px solid var(--borde-fuerte);
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.55), inset 0 1px 0 var(--brillo-borde), 0 0 0 6px rgba(255, 255, 255, 0.02);
+  transform: perspective(1400px) rotateX(2deg);
+}
+.ciudad-escena > svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+
+.v { fill: #0c1024; transition: fill 0.35s ease; }
+.v-on { fill: #ffd28a; }
+.v-parpadea { fill: #ff6b6b; animation: parpadeo 0.8s infinite; }
+@keyframes parpadeo { 50% { fill: #0c1024; } }
+.ventanas { filter: drop-shadow(0 0 2px rgba(255, 190, 110, 0.55)); }
+.toldo { fill: #3a2c3c; transition: fill 0.35s; }
+.toldo-on { fill: #ff6a3d; }
+
+.repartidor { animation-name: recorrido; animation-timing-function: linear; animation-iteration-count: infinite; filter: drop-shadow(0 0 4px #ff6a3d); }
+@keyframes recorrido { from { transform: translateX(10px); } to { transform: translateX(790px); } }
+.alarma { fill: #ff3d6e; opacity: 0.08; animation: alarma 1.2s infinite; }
+@keyframes alarma { 50% { opacity: 0.2; } }
+
+/* tarjetas de vidrio sobre la escena */
+.ciudad .vidrio { position: absolute; border-radius: 20px; padding: 14px 18px; background: linear-gradient(160deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.04)); border: 1px solid rgba(255, 255, 255, 0.22); }
+.ciudad .sobretitulo { color: rgba(255, 255, 255, 0.72); }
+.ciudad-titulo { top: 18px; left: 18px; display: flex; flex-direction: column; }
+.reloj { font-family: var(--f-titulo); font-size: 54px; font-weight: 700; line-height: 1; letter-spacing: -0.04em; margin: 4px 0 4px; text-shadow: 0 4px 30px rgba(0, 0, 0, 0.4); }
+.cuantas { font-size: 14px; color: rgba(255, 255, 255, 0.85); }
+.cuantas b { font-family: var(--f-mono); font-weight: 500; color: #ffd28a; }
+.ciudad-estado { top: 18px; right: 18px; display: flex; flex-direction: column; min-width: 190px; }
+.ciudad-estado strong { font-family: var(--f-titulo); font-size: 20px; margin: 2px 0; }
+.ciudad-estado span:last-child { font-size: 12.5px; color: rgba(255, 255, 255, 0.75); font-family: var(--f-mono); }
+.ciudad-estado.bien strong { color: #8ff0c2; }
+.ciudad-estado.mal { border-color: rgba(255, 61, 110, 0.6); background: linear-gradient(160deg, rgba(255, 61, 110, 0.35), rgba(255, 61, 110, 0.08)); }
+.ciudad-estado.mal strong { color: #fff; }
+.ciudad-leyenda { bottom: 16px; left: 18px; display: flex; gap: 16px; font-size: 12px; color: rgba(255, 255, 255, 0.8); padding: 8px 14px !important; border-radius: 14px !important; }
+.ciudad-leyenda span { display: inline-flex; align-items: center; gap: 6px; }
+.ley-ventana { width: 7px; height: 8px; border-radius: 2px; background: #ffd28a; box-shadow: 0 0 6px #ffb86b; }
+.ley-rider { width: 8px; height: 8px; border-radius: 50%; background: #ff7a4a; box-shadow: 0 0 6px #ff6a3d; }
+
+/* controles tipo botones de vidrio */
+.ciudad-controles { display: flex; align-items: center; gap: 12px; margin-top: 14px; }
+.vidrio-boton {
+  display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; padding: 12px 18px; border-radius: 16px; font-weight: 600; font-size: 14px;
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.03)); border: 1px solid var(--borde-fuerte);
+  box-shadow: inset 0 1px 0 var(--brillo-borde), 0 10px 30px rgba(0, 0, 0, 0.3); backdrop-filter: blur(14px);
+}
+.vidrio-boton svg { width: 16px; height: 16px; fill: currentColor; }
+.vidrio-boton:last-child svg { fill: none; stroke: currentColor; stroke-width: 2; }
+.vidrio-boton.primario { background: linear-gradient(145deg, #ff7a4a, #d9341a); border-color: rgba(255, 200, 170, 0.45); box-shadow: 0 10px 30px rgba(255, 90, 44, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.35); }
+.linea-tiempo { position: relative; flex: 1; min-width: 0; padding-top: 4px; }
+.linea-tiempo input { width: 100%; accent-color: #ff6a3d; position: relative; z-index: 1; }
+.marca-incidente { position: absolute; top: 9px; height: 8px; border-radius: 4px; background: var(--critico); box-shadow: 0 0 10px var(--critico); pointer-events: none; }
+.linea-horas { display: flex; justify-content: space-between; font-family: var(--f-mono); font-size: 11px; color: var(--texto-3); }
+.nota-ciudad { margin: -8px 0 0; font-size: 12.5px; color: var(--texto-3); }
+
+@media (max-width: 700px) {
+  .ciudad-escena { height: 330px; transform: none; }
+  .reloj { font-size: 38px; }
+  .ciudad-estado { top: auto; bottom: 16px; right: 12px; min-width: 0; padding: 10px 12px !important; }
+  .ciudad-estado strong { font-size: 15px; }
+  .ciudad-leyenda { display: none !important; }
+  .ciudad-controles { flex-wrap: wrap; }
+  .linea-tiempo { order: -1; flex-basis: 100%; }
+}

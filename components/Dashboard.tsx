@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import type { Incidente } from '@/lib/analitica';
 import { etiquetaDia, miles, millones } from './formato';
 import { GraficaSerie, GraficaPerfil, GraficaPicos } from './Graficas';
+import Ciudad from './Ciudad';
 import Chat from './Chat';
 
 type ResumenDia = {
@@ -24,25 +25,51 @@ export type Datos = {
   perfilPorDia: Record<string, { hora: number; promedio: number }[]>;
 };
 
+// mini gráfica de tendencia para las tarjetas
+function Chispa({ valores, color }: { valores: number[]; color: string }) {
+  const max = Math.max(...valores), min = Math.min(...valores);
+  const pts = valores.map((v, k) => `${(k / (valores.length - 1)) * 100},${28 - ((v - min) / (max - min || 1)) * 24}`).join(' ');
+  return (
+    <svg className="chispa" viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden>
+      <polyline points={pts} fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+    </svg>
+  );
+}
+
+const Icono = {
+  tienda: <path d="M4 10l1.5-5h13L20 10M4 10v9h16v-9M4 10c0 1.7 1.3 3 3 3s2.7-1.3 2.7-3c0 1.7 1.3 3 2.3 3s2.3-1.3 2.3-3c0 1.7 1.3 3 2.7 3s3-1.3 3-3M10 19v-4h4v4" />,
+  onda: <path d="M3 12h4l3-7 4 14 3-7h4" />,
+  alerta: <path d="M12 4l9 16H3zM12 10v4M12 17v.5" />,
+  radar: <path d="M12 12l6-6M20 12a8 8 0 1 1-8-8M16 12a4 4 0 1 1-4-4" />,
+  casa: <path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z" />,
+  ciudad: <path d="M3 20V9l5-3v14M8 20V4l7 3v13M15 20v-9l6 2v7M3 20h18" />,
+  tiempo: <path d="M3 17l5-6 4 3 5-7 4 4M3 21h18" />,
+  barras: <path d="M5 20V10M10 20V4M15 20v-8M20 20v-5" />,
+  lista: <path d="M8 6h12M8 12h12M8 18h12M4 6h.5M4 12h.5M4 18h.5" />,
+  chat: <path d="M4 5h16v11H9l-5 4z" />,
+};
+const I = ({ n }: { n: keyof typeof Icono }) => <svg viewBox="0 0 24 24" className="ico" aria-hidden>{Icono[n]}</svg>;
+
 export default function Dashboard({ datos }: { datos: Datos }) {
   const [dia, setDia] = useState<string | null>(null);
   const [desde, setDesde] = useState(6);
   const [hasta, setHasta] = useState(24);
   const [chatAbierto, setChatAbierto] = useState(false);
-  // En pantallas grandes el asistente empieza abierto, al lado del dashboard
+
   useEffect(() => {
-    if (window.innerWidth >= 1100) setChatAbierto(true);
+    if (window.innerWidth >= 1280) setChatAbierto(true);
     const d = new URLSearchParams(window.location.search).get('dia');
     if (d && datos.dias.some((x) => x.dia === d)) setDia(d);
   }, [datos.dias]);
 
   const resumen = dia ? datos.dias.find((d) => d.dia === dia)! : null;
   const incidentes = dia ? datos.incidentes.filter((i) => i.dia === dia) : datos.incidentes;
+  const peorGlobal = datos.incidentes.reduce((a, b) => (b.caidaPct > a.caidaPct ? b : a));
+  const diaCiudad = dia ?? peorGlobal.dia;
 
   const serie = useMemo(() => {
     const base = dia ? datos.seriePorDia[dia] : datos.serieTotal;
     if (!dia) return base;
-    // filtro por franja horaria (hora de Colombia, UTC-5)
     return base.filter((p) => {
       const h = new Date(p.ts - 5 * 3600_000).getUTCHours();
       const hh = h < 6 ? h + 24 : h; // la madrugada pertenece al día operativo anterior
@@ -50,16 +77,16 @@ export default function Dashboard({ datos }: { datos: Datos }) {
     });
   }, [dia, desde, hasta, datos]);
 
+  const completos = datos.dias.filter((d) => d.completo);
   const kpis = useMemo(() => {
     if (resumen) {
       return {
         pico: resumen.pico, picoDet: `a las ${resumen.horaPico}`,
         promedio: resumen.promedio, promedioDet: `${resumen.diaSemana} · ${resumen.desde}–${resumen.hasta}`,
         incidentes: resumen.incidentes, incDet: resumen.incidentes ? `${resumen.minutosEnIncidente} min afectados` : 'día estable',
-        cobertura: resumen.coberturaPct,
+        cobertura: resumen.coberturaPct, cobDet: `${datos.huecos.filter((h) => h.dia === dia).length} hueco(s) de datos`,
       };
     }
-    const completos = datos.dias.filter((d) => d.completo);
     const prom = Math.round(completos.reduce((s, d) => s + d.promedio, 0) / completos.length);
     const cob = Math.round((datos.dias.reduce((s, d) => s + d.coberturaPct, 0) / datos.dias.length) * 10) / 10;
     const min = Math.round(datos.incidentes.reduce((s, i) => s + i.duracionMin, 0));
@@ -67,31 +94,47 @@ export default function Dashboard({ datos }: { datos: Datos }) {
       pico: datos.general.picoMaximo.valor, picoDet: `${datos.general.picoMaximo.dia.slice(8)} feb · ${datos.general.picoMaximo.hora}`,
       promedio: prom, promedioDet: 'promedio de días completos',
       incidentes: datos.incidentes.length, incDet: `${min} min afectados en 11 días`,
-      cobertura: cob,
+      cobertura: cob, cobDet: `${datos.huecos.length} huecos de datos`,
     };
-  }, [resumen, datos]);
+  }, [resumen, datos, dia, completos]);
 
   const peor = incidentes.reduce<Incidente | null>((a, b) => (!a || b.caidaPct > a.caidaPct ? b : a), null);
+  const saludo = dia ? `${resumen!.diaSemana[0].toUpperCase()}${resumen!.diaSemana.slice(1)} ${Number(dia.slice(8))} de febrero` : '11 días de operación';
 
   return (
     <div className={`app ${chatAbierto ? 'con-chat' : ''}`}>
       <div className="fondo" aria-hidden />
-      <main className="principal">
+
+      {/* ---------- menú lateral ---------- */}
+      <nav className="lateral" aria-label="Secciones">
+        <div className="marca">
+          <span className="marca-icono"><I n="onda" /></span>
+          <div><strong>Pulso</strong><small>Disponibilidad de tiendas</small></div>
+        </div>
+        <a href="#inicio" className="nav activo"><I n="casa" /> Resumen</a>
+        <a href="#ciudad" className="nav"><I n="ciudad" /> Ciudad en vivo</a>
+        <a href="#tiempo" className="nav"><I n="tiempo" /> Línea de tiempo</a>
+        <a href="#patrones" className="nav"><I n="barras" /> Patrones</a>
+        <a href="#incidentes" className="nav"><I n="lista" /> Incidentes {datos.incidentes.length > 0 && <span className="nav-badge">{datos.incidentes.length}</span>}</a>
+        <button className="nav" onClick={() => setChatAbierto((v) => !v)}><I n="chat" /> Pulso IA <span className="nav-ia">IA</span></button>
+        <div className="lateral-tarjeta">
+          <span className="lt-brillo" aria-hidden />
+          <strong>El LLM no calcula</strong>
+          <p>Pulso IA decide qué función llamar; las cifras salen de 67.141 mediciones reales.</p>
+          <button onClick={() => setChatAbierto(true)}>Preguntar ahora →</button>
+        </div>
+      </nav>
+
+      <main className="principal" id="inicio">
         <header className="cabecera">
-          <div className="marca">
-            <svg viewBox="0 0 64 64" className="marca-icono" aria-hidden>
-              <path d="M8 36h12l6-14 8 24 6-16 4 6h12" />
-            </svg>
-            <div>
-              <h1>Pulso</h1>
-              <p>Disponibilidad de tiendas · 1–11 feb 2026 · hora de Colombia</p>
-            </div>
+          <div>
+            <span className="sobretitulo">Monitoreo sintético · 1–11 feb 2026 · hora de Colombia</span>
+            <h1>{saludo}</h1>
           </div>
           <div className="cabecera-meta">
-            <span className="vivo"><i /> {miles(datos.general.mediciones)} mediciones cada 10 s</span>
+            <span className="vivo"><i /> {miles(datos.general.mediciones)} mediciones · cada 10 s</span>
             <button className="boton-chat" onClick={() => setChatAbierto((v) => !v)}>
-              <svg viewBox="0 0 24 24" aria-hidden><path d="M4 5h16v11H9l-5 4z" /></svg>
-              {chatAbierto ? 'Cerrar asistente' : 'Preguntar a Pulso IA'}
+              <I n="chat" /> {chatAbierto ? 'Cerrar asistente' : 'Preguntar a Pulso IA'}
             </button>
           </div>
         </header>
@@ -106,7 +149,7 @@ export default function Dashboard({ datos }: { datos: Datos }) {
               const e = etiquetaDia(d.dia);
               return (
                 <button key={d.dia} role="tab" aria-selected={dia === d.dia}
-                  className={`dia ${dia === d.dia ? 'activo' : ''} ${d.incidentes ? 'con-incidente' : ''}`}
+                  className={`dia ${dia === d.dia ? 'activo' : ''}`}
                   onClick={() => setDia(d.dia)} title={d.incidentes ? `${d.incidentes} incidente(s)` : 'Sin incidentes'}>
                   <span className="dia-sem">{e.semana}</span><span className="dia-num">{e.numero}</span>
                   {d.incidentes > 0 && <span className="dia-alerta" aria-label="con incidentes">!</span>}
@@ -130,36 +173,57 @@ export default function Dashboard({ datos }: { datos: Datos }) {
           )}
         </section>
 
+        {/* ---------- ciudad en vivo ---------- */}
+        <Ciudad dia={diaCiudad} serie={datos.seriePorDia[diaCiudad]} incidentes={datos.incidentes.filter((x) => x.dia === diaCiudad)}
+          picoGlobal={datos.general.picoMaximo.valor} onPreguntar={() => setChatAbierto(true)} />
+        {!dia && <p className="nota-ciudad">Mostrando el {Number(peorGlobal.dia.slice(8))} de febrero, el día del peor incidente. Elige otro día arriba para recorrerlo.</p>}
+
         {/* ---------- KPIs ---------- */}
         <section className="kpis">
-          <article className="kpi kpi-hero">
-            <span className="kpi-titulo">Pico de tiendas visibles</span>
-            <strong>{millones(kpis.pico)}</strong>
-            <span className="kpi-det">{miles(kpis.pico)} · {kpis.picoDet}</span>
+          <article className="kpi k-naranja">
+            <span className="kpi-icono"><I n="tienda" /></span>
+            <div className="kpi-texto">
+              <span className="kpi-titulo">Pico de tiendas visibles</span>
+              <strong>{millones(kpis.pico)}</strong>
+              <span className="kpi-det">{miles(kpis.pico)} · {kpis.picoDet}</span>
+            </div>
+            <Chispa valores={completos.map((d) => d.pico)} color="#ff9a6b" />
           </article>
-          <article className="kpi">
-            <span className="kpi-titulo">Promedio visible</span>
-            <strong>{millones(kpis.promedio)}</strong>
-            <span className="kpi-det">{kpis.promedioDet}</span>
+          <article className="kpi k-azul">
+            <span className="kpi-icono"><I n="onda" /></span>
+            <div className="kpi-texto">
+              <span className="kpi-titulo">Promedio visible</span>
+              <strong>{millones(kpis.promedio)}</strong>
+              <span className="kpi-det">{kpis.promedioDet}</span>
+            </div>
+            <Chispa valores={completos.map((d) => d.promedio)} color="#7fb2ff" />
           </article>
-          <article className={`kpi ${kpis.incidentes ? 'kpi-alerta' : 'kpi-ok'}`}>
-            <span className="kpi-titulo">Incidentes de caída</span>
-            <strong>{kpis.incidentes}</strong>
-            <span className="kpi-det">{kpis.incDet}</span>
+          <article className={`kpi ${kpis.incidentes ? 'k-rosa' : 'k-verde'}`}>
+            <span className="kpi-icono"><I n="alerta" /></span>
+            <div className="kpi-texto">
+              <span className="kpi-titulo">Incidentes de caída</span>
+              <strong>{kpis.incidentes}</strong>
+              <span className="kpi-det">{kpis.incDet}</span>
+            </div>
+            <Chispa valores={datos.dias.map((d) => d.minutosEnIncidente)} color="#ff8fb0" />
           </article>
-          <article className="kpi">
-            <span className="kpi-titulo">Cobertura del monitoreo</span>
-            <strong>{kpis.cobertura}%</strong>
-            <span className="kpi-det">{dia ? `${datos.huecos.filter((h) => h.dia === dia).length} hueco(s) de datos` : `${datos.huecos.length} huecos de datos`}</span>
+          <article className="kpi k-violeta">
+            <span className="kpi-icono"><I n="radar" /></span>
+            <div className="kpi-texto">
+              <span className="kpi-titulo">Cobertura del monitoreo</span>
+              <strong>{kpis.cobertura}%</strong>
+              <span className="kpi-det">{kpis.cobDet}</span>
+            </div>
+            <Chispa valores={datos.dias.map((d) => d.coberturaPct)} color="#b79bff" />
           </article>
         </section>
 
         {/* ---------- gráfica principal ---------- */}
-        <section className="panel panel-serie">
+        <section className="panel panel-serie" id="tiempo">
           <div className="panel-cab">
             <div>
-              <h2>Tiendas visibles en el tiempo</h2>
-              <p>{dia ? 'Promedio por minuto' : 'Promedio cada 5 minutos'} · las franjas rojas son incidentes, las grises son huecos sin datos</p>
+              <h2><I n="tiempo" /> Tiendas visibles en el tiempo</h2>
+              <p>{dia ? 'Promedio por minuto' : 'Promedio cada 5 minutos'} · franjas rojas = incidentes, rayadas = huecos sin datos</p>
             </div>
             {peor && (
               <button className="chip-incidente" onClick={() => setDia(peor.dia)}>
@@ -171,11 +235,11 @@ export default function Dashboard({ datos }: { datos: Datos }) {
           <p className="nota">Cada noche las tiendas visibles bajan de forma natural al cerrar (22:00–00:00): eso no se cuenta como incidente. Un incidente es una caída de más de 12% en 5 minutos que luego se recupera.</p>
         </section>
 
-        <div className="rejilla">
+        <div className="rejilla" id="patrones">
           <section className="panel">
             <div className="panel-cab">
               <div>
-                <h2>Tiendas visibles por hora</h2>
+                <h2><I n="barras" /> Tiendas visibles por hora</h2>
                 <p>{dia ? `Promedio por hora del ${dia.slice(8)} feb frente al promedio de los 11 días` : 'Promedio de los 11 días por hora del día'}</p>
               </div>
             </div>
@@ -184,7 +248,7 @@ export default function Dashboard({ datos }: { datos: Datos }) {
           <section className="panel">
             <div className="panel-cab">
               <div>
-                <h2>Pico diario</h2>
+                <h2><I n="tienda" /> Pico diario</h2>
                 <p>Toca una barra para ver ese día · el 11 feb termina a las 15:00</p>
               </div>
             </div>
@@ -193,9 +257,9 @@ export default function Dashboard({ datos }: { datos: Datos }) {
         </div>
 
         {/* ---------- tablas ---------- */}
-        <div className="rejilla">
+        <div className="rejilla" id="incidentes">
           <section className="panel">
-            <div className="panel-cab"><div><h2>Incidentes detectados</h2><p>{incidentes.length ? 'Ordenados por gravedad' : 'Sin caídas bruscas en este filtro'}</p></div></div>
+            <div className="panel-cab"><div><h2><I n="alerta" /> Incidentes detectados</h2><p>{incidentes.length ? 'Ordenados por gravedad · toca uno para verlo' : 'Sin caídas bruscas en este filtro'}</p></div></div>
             {incidentes.length ? (
               <ul className="incidentes">
                 {[...incidentes].sort((a, b) => b.caidaPct - a.caidaPct).map((i) => (
@@ -212,7 +276,7 @@ export default function Dashboard({ datos }: { datos: Datos }) {
             ) : <div className="vacio">Este día no tuvo caídas bruscas.</div>}
           </section>
           <section className="panel">
-            <div className="panel-cab"><div><h2>Resumen por día</h2><p>Toca una fila para filtrar</p></div></div>
+            <div className="panel-cab"><div><h2><I n="lista" /> Resumen por día</h2><p>Toca una fila para filtrar</p></div></div>
             <div className="tabla-scroll">
               <table className="tabla">
                 <thead><tr><th>Día</th><th>Pico</th><th>Hora</th><th>Promedio</th><th>Cobertura</th><th>Inc.</th></tr></thead>
@@ -241,7 +305,7 @@ export default function Dashboard({ datos }: { datos: Datos }) {
       <Chat abierto={chatAbierto} onCerrar={() => setChatAbierto(false)} diaSeleccionado={dia} />
       {!chatAbierto && (
         <button className="chat-flotante" onClick={() => setChatAbierto(true)} aria-label="Abrir asistente">
-          <svg viewBox="0 0 24 24" aria-hidden><path d="M4 5h16v11H9l-5 4z" /></svg>
+          <I n="chat" />
         </button>
       )}
     </div>
