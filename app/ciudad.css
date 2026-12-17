@@ -8,8 +8,8 @@
 }
 .ciudad-escena > svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 
-.v { fill: #0c1024; transition: fill 0.35s ease; }
-.v-on { fill: #ffd28a; }
+.v { fill: #0b1022; transition: fill 0.4s ease; }
+.v-on { fill: #ffd69a; }
 .v-parpadea { fill: #ff6b6b; animation: parpadeo 0.8s infinite; }
 @keyframes parpadeo { 50% { fill: #0c1024; } }
 .ventanas { filter: drop-shadow(0 0 2px rgba(255, 190, 110, 0.55)); }
@@ -64,3 +64,12 @@
   .ciudad-controles { flex-wrap: wrap; }
   .linea-tiempo { order: -1; flex-basis: 100%; }
 }
+
+.luz-antena { fill: #ff4d4d; animation: antena 2.4s infinite; }
+@keyframes antena { 0%, 60%, 100% { opacity: 0.25; } 70% { opacity: 1; } }
+.ola { stroke: rgba(200, 215, 255, 0.22); stroke-width: 1; stroke-linecap: round; animation: ola 6s ease-in-out infinite; }
+@keyframes ola { 50% { transform: translateX(14px); opacity: 0.35; } }
+.reloj { font-family: var(--f-serif) !important; font-weight: 400 !important; font-size: 64px !important; letter-spacing: -0.01em !important; }
+.ciudad-estado strong { font-family: var(--f-serif); font-weight: 400; font-size: 24px !important; }
+.cabecera h1 { font-family: var(--f-serif); font-weight: 400; font-size: 42px; letter-spacing: -0.01em; }
+@media (max-width: 700px) { .reloj { font-size: 44px !important; } .cabecera h1 { font-size: 32px; } }

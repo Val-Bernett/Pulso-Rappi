@@ -18,24 +18,44 @@ function azar(semilla: number) {
   };
 }
 
-type Edificio = { x: number; y: number; w: number; h: number; tono: number; toldo: boolean; ventanas: { x: number; y: number; u: number }[] };
+type Edificio = {
+  x: number; y: number; w: number; h: number; tono: number; toldo: boolean;
+  retiro: number; antena: boolean; ventanas: { x: number; y: number; u: number }[];
+};
 
-const SUELO = 318;
+const SUELO = 300;   // donde se apoyan los edificios
+const AGUA = 316;    // inicio del agua (reflejo)
 function construirCiudad(): Edificio[] {
   const r = azar(2026);
   const out: Edificio[] = [];
-  let x = 58;
-  while (x < 742) {
-    const w = 34 + Math.floor(r() * 46);
-    const h = 60 + Math.floor(r() * (x > 250 && x < 560 ? 190 : 130));
+  let x = 40;
+  while (x < 770) {
+    const w = 30 + Math.floor(r() * 40);
+    const centro = x > 230 && x < 580;
+    const h = 50 + Math.floor(r() * (centro ? 175 : 115));
+    const retiro = h > 140 && r() > 0.4 ? 5 + Math.floor(r() * 6) : 0; // remate escalonado
     const ventanas: Edificio['ventanas'] = [];
-    const cols = Math.max(2, Math.floor((w - 10) / 11));
-    const filas = Math.floor((h - 30) / 14);
+    const cols = Math.max(2, Math.floor((w - 8) / 9));
+    const filas = Math.floor((h - 26) / 11);
     for (let f = 0; f < filas; f++)
       for (let c = 0; c < cols; c++)
-        ventanas.push({ x: x + 6 + c * ((w - 12) / cols), y: SUELO - h + 10 + f * 14, u: r() });
-    out.push({ x, y: SUELO - h, w, h, tono: r(), toldo: r() > 0.45, ventanas });
-    x += w + 3 + Math.floor(r() * 6);
+        ventanas.push({ x: x + 5 + c * ((w - 10) / cols), y: SUELO - h + 12 + f * 11, u: r() });
+    out.push({ x, y: SUELO - h, w, h, tono: r(), toldo: r() > 0.5, retiro, antena: h > 180, ventanas });
+    x += w + 4 + Math.floor(r() * 7);
+  }
+  return out;
+}
+
+// fila de edificios lejanos: solo siluetas con pocas luces, para dar profundidad
+function construirFondo() {
+  const r = azar(77);
+  const out: { x: number; y: number; w: number; luces: { x: number; y: number; u: number }[] }[] = [];
+  let x = 0;
+  while (x < 800) {
+    const w = 22 + Math.floor(r() * 34), h = 40 + Math.floor(r() * 120);
+    const luces = Array.from({ length: Math.floor(h / 14) }, () => ({ x: x + 3 + r() * (w - 6), y: SUELO - h + 6 + r() * (h - 12), u: r() }));
+    out.push({ x, y: SUELO - h, w, luces });
+    x += w + 2;
   }
   return out;
 }
@@ -64,6 +84,7 @@ export default function Ciudad({ dia, serie, incidentes, picoGlobal, onPreguntar
 }) {
   const puntos = useMemo(() => serie.filter((p) => p.valor !== null) as { ts: number; valor: number }[], [serie]);
   const ciudad = useMemo(construirCiudad, []);
+  const fondo = useMemo(construirFondo, []);
   const totalVentanas = useMemo(() => ciudad.reduce((s, b) => s + b.ventanas.length, 0), [ciudad]);
   const inicial = useMemo(() => {
     const inc = incidentes[0];
@@ -112,60 +133,107 @@ export default function Ciudad({ dia, serie, incidentes, picoGlobal, onPreguntar
           <defs>
             <linearGradient id="cielo" x1="0" y1="0" x2="0" y2="1">
               <stop offset="0%" stopColor={cieloArriba} />
-              <stop offset="100%" stopColor={cieloAbajo} />
+              <stop offset="75%" stopColor={cieloAbajo} />
             </linearGradient>
-            <linearGradient id="edificio" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#2a3358" />
-              <stop offset="100%" stopColor="#151a33" />
+            <linearGradient id="edificio" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stopColor="#2c375f" />
+              <stop offset="55%" stopColor="#1a2142" />
+              <stop offset="100%" stopColor="#11162e" />
             </linearGradient>
-            <linearGradient id="base-frente" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#2b3150" />
-              <stop offset="100%" stopColor="#12152a" />
+            <linearGradient id="fachada-brillo" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" stopColor="#ffffff" stopOpacity="0.10" />
+              <stop offset="35%" stopColor="#ffffff" stopOpacity="0" />
             </linearGradient>
-            <radialGradient id="halo-sol"><stop offset="0%" stopColor={esDeDia ? '#ffd9a0' : '#dfe6ff'} stopOpacity="0.9" /><stop offset="100%" stopColor="#ffd9a0" stopOpacity="0" /></radialGradient>
+            <linearGradient id="neblina" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor={cieloAbajo} stopOpacity="0" />
+              <stop offset="100%" stopColor={cieloAbajo} stopOpacity="0.55" />
+            </linearGradient>
+            <linearGradient id="agua" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="#0d1430" />
+              <stop offset="100%" stopColor="#05081a" />
+            </linearGradient>
+            <linearGradient id="reflejo-mascara" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="#fff" stopOpacity="0.55" />
+              <stop offset="100%" stopColor="#fff" stopOpacity="0" />
+            </linearGradient>
+            <mask id="mascara-agua"><rect x="0" y={AGUA} width="800" height={400 - AGUA} fill="url(#reflejo-mascara)" /></mask>
+            <filter id="desenfoque"><feGaussianBlur stdDeviation="1.6 2.4" /></filter>
+            <radialGradient id="halo-sol"><stop offset="0%" stopColor={esDeDia ? '#ffe1b0' : '#dfe6ff'} stopOpacity="0.85" /><stop offset="100%" stopColor="#ffd9a0" stopOpacity="0" /></radialGradient>
+            <radialGradient id="resplandor" cx="50%" cy="100%" r="60%">
+              <stop offset="0%" stopColor="#ffb070" stopOpacity={0.35 * fraccion} />
+              <stop offset="100%" stopColor="#ffb070" stopOpacity="0" />
+            </radialGradient>
           </defs>
+
           <rect width="800" height="400" fill="url(#cielo)" />
-          {!esDeDia && Array.from({ length: 40 }, (_, k) => (
-            <circle key={k} cx={(k * 197) % 800} cy={(k * 71) % 170} r={k % 3 ? 0.8 : 1.4} fill="#fff" opacity={0.25 + (k % 5) * 0.12} />
+          {!esDeDia && Array.from({ length: 50 }, (_, k) => (
+            <circle key={k} cx={(k * 197) % 800} cy={(k * 71) % 190} r={k % 4 ? 0.7 : 1.3} fill="#fff" opacity={0.2 + (k % 5) * 0.12} />
           ))}
-          <circle cx={esDeDia ? solX : 640} cy={esDeDia ? solY : 70} r="60" fill="url(#halo-sol)" />
-          <circle cx={esDeDia ? solX : 640} cy={esDeDia ? solY : 70} r={esDeDia ? 16 : 12} fill={esDeDia ? '#ffe2b0' : '#eef1ff'} />
-          {/* montañas lejanas */}
-          <path d="M0 250 L90 190 L170 235 L260 170 L360 230 L450 180 L560 240 L660 175 L800 230 L800 330 L0 330Z" fill="#ffffff" opacity="0.05" />
+          <circle cx={esDeDia ? solX : 640} cy={esDeDia ? solY : 70} r="70" fill="url(#halo-sol)" />
+          <circle cx={esDeDia ? solX : 640} cy={esDeDia ? solY : 70} r={esDeDia ? 15 : 11} fill={esDeDia ? '#fff0d4' : '#eef1ff'} />
+          {/* resplandor de la ciudad: más tiendas visibles = más luz en el cielo */}
+          <rect x="0" y="80" width="800" height={SUELO - 80} fill="url(#resplandor)" />
 
-          {/* maqueta: base con grosor, como un modelo a escala */}
-          <rect x="0" y="318" width="800" height="82" fill="url(#base-frente)" />
-          <rect x="0" y="316" width="800" height="5" fill="#3b4470" />
-          <rect x="0" y="336" width="800" height="64" fill="#0a0d1f" opacity="0.55" />
-
-          {ciudad.map((b, k) => (
-            <g key={k}>
-              {/* volumen 3D: cara lateral y techo */}
-              <path d={`M${b.x + b.w} ${b.y} l7 -5 V${SUELO - 5} l-7 5Z`} fill="#0d1126" />
-              <path d={`M${b.x} ${b.y} l7 -5 h${b.w} l-7 5Z`} fill="#3a4677" />
-              <rect x={b.x} y={b.y} width={b.w} height={b.h} fill="url(#edificio)" opacity={0.8 + b.tono * 0.2} />
-              <rect x={b.x} y={b.y} width={b.w} height="3" rx="1.5" fill="#4a5590" opacity="0.6" />
-              <g className="ventanas">
-                {b.ventanas.map((v, j) => (
-                  <rect key={j} x={v.x} y={v.y} width="6" height="7" rx="1.2"
-                    className={v.u < fraccion ? (incActual && v.u > fraccion * 0.7 ? 'v v-parpadea' : 'v v-on') : 'v'} />
-                ))}
+          {/* horizonte lejano */}
+          <g opacity="0.55">
+            {fondo.map((b, k) => (
+              <g key={k}>
+                <rect x={b.x} y={b.y} width={b.w} height={SUELO - b.y} fill="#1b2347" opacity="0.6" />
+                {b.luces.map((l, j) => l.u < fraccion * 0.8 && <rect key={j} x={l.x} y={l.y} width="2.2" height="2.2" fill="#ffd9a3" opacity="0.7" />)}
               </g>
-              {b.toldo && (
-                <path d={`M${b.x + 3} ${SUELO - 14} h${b.w - 6} l-3 7 h-${b.w - 12} z`}
-                  className={b.ventanas[0] && b.ventanas[0].u < fraccion ? 'toldo toldo-on' : 'toldo'} />
-              )}
+            ))}
+          </g>
+          <rect x="0" y="150" width="800" height={SUELO - 150} fill="url(#neblina)" />
+
+          <g id="urbe">
+            {ciudad.map((b, k) => (
+              <g key={k}>
+                {b.antena && (
+                  <>
+                    <line x1={b.x + b.w / 2} y1={b.y - 4} x2={b.x + b.w / 2} y2={b.y - 26} stroke="#55608f" strokeWidth="1.2" />
+                    <circle cx={b.x + b.w / 2} cy={b.y - 27} r="1.8" className="luz-antena" />
+                  </>
+                )}
+                {b.retiro > 0 && (
+                  <rect x={b.x + b.retiro} y={b.y - 12} width={b.w - b.retiro * 2} height="13" fill="#232c52" />
+                )}
+                <path d={`M${b.x + b.w} ${b.y} l6 -4 V${SUELO - 4} l-6 4Z`} fill="#0b0f24" />
+                <path d={`M${b.x} ${b.y} l6 -4 h${b.w} l-6 4Z`} fill="#3c4778" />
+                <rect x={b.x} y={b.y} width={b.w} height={b.h} fill="url(#edificio)" opacity={0.85 + b.tono * 0.15} />
+                <rect x={b.x} y={b.y} width={b.w} height={b.h} fill="url(#fachada-brillo)" />
+                <g className="ventanas">
+                  {b.ventanas.map((v, j) => (
+                    <rect key={j} x={v.x} y={v.y} width="4" height="6" rx="0.8"
+                      className={v.u < fraccion ? (incActual && v.u > fraccion * 0.7 ? 'v v-parpadea' : 'v v-on') : 'v'} />
+                  ))}
+                </g>
+                {b.toldo && (
+                  <path d={`M${b.x + 3} ${SUELO - 11} h${b.w - 6} l-2 5 h-${b.w - 10} z`}
+                    className={b.ventanas[0] && b.ventanas[0].u < fraccion ? 'toldo toldo-on' : 'toldo'} />
+                )}
+              </g>
+            ))}
+          </g>
+
+          {/* malecón con repartidores */}
+          <rect x="0" y={SUELO} width="800" height={AGUA - SUELO} fill="#151b38" />
+          <rect x="0" y={SUELO} width="800" height="1.2" fill="#7f8cc4" opacity="0.5" />
+          <line x1="0" y1={SUELO + 8} x2="800" y2={SUELO + 8} stroke="#ffffff" strokeOpacity="0.14" strokeDasharray="8 7" />
+          {Array.from({ length: repartidores }, (_, k) => (
+            <g key={k} className="repartidor" style={{ animationDelay: `${-k * 2.3}s`, animationDuration: `${10 + (k % 3) * 2}s` }}>
+              <circle cx="0" cy={SUELO + 8} r="5" fill="#ff5a2c" opacity="0.25" />
+              <circle cx="0" cy={SUELO + 8} r="2.6" fill="#ff8a5c" />
             </g>
           ))}
 
-          {/* calle con repartidores */}
-          <rect x="0" y="322" width="800" height="14" fill="#1a1f3a" />
-          <line x1="30" y1="329" x2="770" y2="329" stroke="#ffffff" strokeOpacity="0.18" strokeDasharray="10 8" />
-          {Array.from({ length: repartidores }, (_, k) => (
-            <g key={k} className="repartidor" style={{ animationDelay: `${-k * 2.3}s`, animationDuration: `${9 + (k % 3) * 2}s` }}>
-              <circle cx="0" cy="329" r="6" fill="#ff5a2c" opacity="0.25" />
-              <circle cx="0" cy="329" r="3.2" fill="#ff7a4a" />
-            </g>
+          {/* agua con el reflejo de la ciudad */}
+          <rect x="0" y={AGUA} width="800" height={400 - AGUA} fill="url(#agua)" />
+          <g mask="url(#mascara-agua)">
+            <use href="#urbe" transform={`translate(0 ${AGUA * 2 - 4}) scale(1 -1)`} filter="url(#desenfoque)" />
+          </g>
+          {Array.from({ length: 9 }, (_, k) => (
+            <line key={k} className="ola" x1={(k * 113) % 760} x2={((k * 113) % 760) + 30 + (k % 3) * 18}
+              y1={AGUA + 10 + k * 8} y2={AGUA + 10 + k * 8} style={{ animationDelay: `${-k * 0.7}s` }} />
           ))}
           {incActual && <rect width="800" height="400" className="alarma" />}
         </svg>
