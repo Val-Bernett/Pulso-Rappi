@@ -197,7 +197,7 @@ export default function Dashboard({ datos }: { datos: Datos }) {
         <header className="cabecera">
           <div>
             <span className="sobretitulo">Monitoreo sintético · 1–11 feb 2026 · hora de Colombia</span>
-            <h1>{saludo}</h1>
+            <h1>{saludo.replace("11 días", "Once días")}</h1>
           </div>
           <div className="cabecera-meta">
             <span className="vivo"><i /> {miles(datos.general.mediciones)} mediciones · cada 10 s</span>

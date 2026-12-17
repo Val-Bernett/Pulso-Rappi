@@ -296,3 +296,73 @@ h1, h2 { font-family: var(--f-titulo); margin: 0; letter-spacing: -0.02em; }
   .fondo::after { display: none; }
   .repartidor, .ola, .luz-antena, .vivo i { animation: none !important; }
 }
+
+/* =====================================================================
+   Pulido final: más elegante, mismo diseño (solo refinamientos)
+   ===================================================================== */
+.principal { gap: 24px; }
+
+/* vidrio más fino: borde con brillo sutil arriba y sombras más suaves */
+.panel, .kpi, .lateral {
+  background: linear-gradient(165deg, rgba(36, 46, 88, 0.50), rgba(14, 19, 40, 0.62));
+  border: 1px solid rgba(170, 190, 255, 0.09);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.09), 0 24px 60px rgba(2, 5, 18, 0.45);
+}
+.panel { padding: 24px 26px; }
+
+/* títulos de sección en serif, como la cabecera */
+.panel h2 { font-family: var(--f-serif); font-weight: 400; font-size: 26px; letter-spacing: 0; gap: 10px; }
+.panel h2 .ico { width: 16px; height: 16px; opacity: 0.85; }
+.panel-cab p { font-size: 12.5px; letter-spacing: 0.01em; }
+.panel-cab { padding-bottom: 14px; margin-bottom: 16px; border-bottom: 1px solid rgba(170, 190, 255, 0.07); }
+
+/* tarjetas de cifras: tintes más sobrios y cifras en serif */
+.kpi::before { opacity: 0.6; }
+.kpi strong { font-family: var(--f-serif); font-weight: 400; font-size: 44px; letter-spacing: -0.01em; }
+.kpi-titulo { text-transform: uppercase; letter-spacing: 0.1em; font-size: 11px; color: var(--texto-3); }
+.kpi-icono { width: 40px !important; height: 40px !important; box-shadow: 0 0 0 5px var(--k-aro), 0 6px 18px var(--k-sombra) !important; }
+.kpi-icono .ico { width: 19px; height: 19px; }
+.chispa { opacity: 0.75; filter: none; }
+
+/* chips de días más delicados */
+.dia { min-width: 50px; padding: 6px 6px 7px; border-radius: 14px; }
+.dia-num { font-family: var(--f-serif); font-weight: 400; font-size: 21px; }
+.dia-alerta { width: 8px; height: 8px; top: 6px; right: 6px; font-size: 0; border: 0; box-shadow: 0 0 8px var(--critico); }
+
+/* botones de la cabecera: finos */
+.boton-chat, .boton-sec { padding: 8px 14px; border-radius: 12px; font-weight: 500; font-size: 13.5px; }
+
+/* menú lateral más sereno */
+.nav { font-size: 13.5px; padding: 9px 12px; }
+.nav.activo { background: linear-gradient(135deg, rgba(255, 106, 61, 0.22), rgba(255, 106, 61, 0.04)); border-color: rgba(255, 138, 76, 0.28); box-shadow: none; }
+.marca strong { font-family: var(--f-serif); font-weight: 400; font-size: 30px; letter-spacing: 0; }
+
+/* incidentes: barra de color a la izquierda en lugar de recuadro */
+.incidentes li { position: relative; padding: 12px 14px 12px 18px; background: rgba(255, 255, 255, 0.02); border-color: rgba(170, 190, 255, 0.07); }
+.incidentes li::before { content: ''; position: absolute; left: 0; top: 10px; bottom: 10px; width: 3px; border-radius: 3px; background: currentColor; }
+.sev-critica { color: var(--critico); } .sev-alta { color: var(--alto); } .sev-media { color: var(--medio); }
+.incidentes li .inc-cuerpo strong { color: var(--texto-1); }
+.sev { border: 0; padding: 0; font-size: 10px; letter-spacing: 0.12em; min-width: 54px; }
+.inc-caida { font-family: var(--f-serif); font-weight: 400; font-size: 26px; }
+
+/* tabla: cifras alineadas a la derecha, encabezado discreto */
+.tabla th { font-size: 10.5px; letter-spacing: 0.1em; }
+.tabla th:not(:first-child), .tabla td:not(:first-child) { text-align: right; }
+.tabla td { border-top-color: rgba(170, 190, 255, 0.06); }
+
+/* notas al pie más ligeras */
+.nota { border-left-color: rgba(255, 138, 76, 0.35); }
+.pie { opacity: 0.8; }
+
+/* la ciudad: marco más fino */
+.ciudad-escena { border-color: rgba(170, 190, 255, 0.14); box-shadow: 0 30px 80px rgba(2, 5, 18, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.12); }
+.ciudad .vidrio { background: linear-gradient(160deg, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0.03)); border-color: rgba(255, 255, 255, 0.18); }
+.vidrio-boton { border-radius: 14px; font-weight: 500; }
+
+/* ajustes del pulido: cifras legibles (en la serif el 1 parece una l) */
+.kpi strong { font-family: var(--f-titulo); font-weight: 700; font-size: 36px; letter-spacing: -0.03em; }
+.dia-num { font-family: var(--f-titulo); font-weight: 700; font-size: 18px; }
+.inc-caida { font-family: var(--f-titulo); font-weight: 700; font-size: 21px; }
+.kpi-titulo { letter-spacing: 0.07em; padding-right: 46px; }
+.tabla td { white-space: nowrap; }
+.dia-alerta { top: -3px; right: -3px; width: 9px; height: 9px; border: 2px solid var(--fondo); }

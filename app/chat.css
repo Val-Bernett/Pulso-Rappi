@@ -101,3 +101,11 @@
   background: rgba(255, 90, 44, 0.14); border: 1px solid rgba(255, 138, 76, 0.4); border-radius: 8px; padding: 2px 8px;
 }
 .adjunto-chip button { background: none; border: 0; color: inherit; padding: 0 0 0 2px; font-size: 14px; line-height: 1; }
+
+/* pulido del chat */
+.chat-titulo strong { font-family: var(--f-serif); font-weight: 400; font-size: 21px; }
+.burbuja-texto { font-size: 13.5px; line-height: 1.55; }
+.burbuja.asistente .burbuja-texto { background: rgba(255, 255, 255, 0.035); border-color: rgba(170, 190, 255, 0.09); }
+.burbuja.usuario .burbuja-texto { background: linear-gradient(150deg, rgba(255, 106, 61, 0.9), rgba(201, 47, 20, 0.9)); }
+.sugerencias button { border-color: rgba(170, 190, 255, 0.12); font-size: 12.5px; }
+.chat-explica { border-left-color: rgba(255, 138, 76, 0.5) !important; }
